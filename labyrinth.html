@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Labyrinth-Werkstatt</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffc62e'/%3E%3Cpath d='M7 7h18v18H7v-9h12v3' fill='none' stroke='%2326323a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light;
+  --mat: #24705f; --mat-line: rgba(255,255,255,.09); --mat-line2: rgba(255,255,255,.2);
+  --ink: #26323a; --soft: #5c6971; --line: #d3dbd9; --panel: #fff; --tint: #eef4f2;
+  --sun: #ffc62e; --sun-dark: #e0a400; --green: #1c5a4c;
+  --r: 12px;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; color: var(--ink); font: 16px/1.45 "Nunito", "Varela Round", ui-rounded, "SF Pro Rounded", "Segoe UI", system-ui, sans-serif;
+  background-color: var(--mat);
+  background-image: linear-gradient(var(--mat-line2) 1px, transparent 1px), linear-gradient(90deg, var(--mat-line2) 1px, transparent 1px),
+    linear-gradient(var(--mat-line) 1px, transparent 1px), linear-gradient(90deg, var(--mat-line) 1px, transparent 1px);
+  background-size: 190px 190px, 190px 190px, 38px 38px, 38px 38px;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid #1f7ae0; outline-offset: 2px; }
+.app { display: grid; grid-template-columns: 372px minmax(0, 1fr); min-height: 100vh; }
+
+/* Einstellungen */
+.panel { background: var(--panel); position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; box-shadow: 2px 0 18px rgba(0,0,0,.25); z-index: 2; }
+.scroll { overflow-y: auto; padding: 22px 22px 8px; flex: 1; scrollbar-width: thin; }
+.brand { display: flex; gap: 12px; align-items: center; margin-bottom: 20px; }
+.brand svg { width: 46px; height: 46px; flex: none; }
+.brand select { margin-left: auto; align-self: flex-start; padding: 6px 8px; border: 2px solid var(--line); border-radius: 9px; background: #fff; font: inherit; font-size: .875rem; font-weight: 700; color: inherit; cursor: pointer; }
+.brand select:hover { border-color: #9fb0ac; }
+h1 { white-space: pre-line; font-size: 1.45rem; line-height: 1.1; margin: 0; font-weight: 800; letter-spacing: -.01em; }
+fieldset { border: 0; margin: 0 0 22px; padding: 0; min-width: 0; }
+legend, .label { font-weight: 800; padding: 0; margin-bottom: 8px; display: block; }
+.hint { color: var(--soft); font-size: .875rem; margin: 6px 0 0; }
+.seg { display: flex; background: var(--tint); border-radius: var(--r); padding: 4px; gap: 2px; }
+.seg label { flex: 1; position: relative; }
+.seg input, .chips input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.seg span { display: block; text-align: center; padding: 8px 4px; border-radius: 9px; font-weight: 700; white-space: nowrap; }
+.seg label:hover span { background: rgba(255,255,255,.7); }
+.seg input:checked + span { background: var(--ink); color: #fff; }
+.seg input:focus-visible + span, .chips input:focus-visible + span { outline: 3px solid #1f7ae0; outline-offset: 2px; }
+.row { display: grid; grid-template-columns: 7.6em 1fr 3.4em; align-items: center; gap: 10px; min-height: 36px; }
+.row input[type=number] { width: 100%; text-align: right; font-weight: 800; padding: 3px 6px; border: 2px solid var(--line); border-radius: 8px; background: #fff; appearance: textfield; -moz-appearance: textfield; font-variant-numeric: tabular-nums; }
+.row input[type=number]:hover { border-color: #9fb0ac; }
+.row input[type=number]::-webkit-inner-spin-button { display: none; }
+.row output { padding-right: 8px; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: var(--green); height: 28px; margin: 0; cursor: pointer; }
+.stairs { display: flex; align-items: flex-end; gap: 2px; height: 96px; margin-top: 8px; padding: 0 0 0; border-bottom: 2px solid var(--ink); touch-action: none; cursor: ns-resize; user-select: none; }
+.stairs i { flex: 1; min-width: 0; background: var(--sun); border-radius: 4px 4px 0 0; box-shadow: inset 0 3px 0 var(--sun-dark); }
+.stairs i.own { background: var(--green); box-shadow: inset 0 3px 0 #0f3d33; }
+.stairs i.hot { filter: brightness(.9); }
+.under { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.link { background: none; border: 0; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; font-size: .875rem; font-weight: 700; color: var(--green); white-space: nowrap; }
+.chips { display: grid; gap: 8px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.chips.pairs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.chips label { position: relative; display: block; }
+.chips span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 100%; padding: 8px 4px 6px; border: 2px solid var(--line); border-radius: var(--r); font-size: .8125rem; font-weight: 700; line-height: 1.15; text-align: center; color: var(--soft); }
+.chips svg { height: 34px; width: 100%; display: block; }
+.chips small { font-size: .75rem; font-weight: 600; color: var(--soft); }
+.chips label:hover span { border-color: #9fb0ac; }
+.chips input:checked + span { border-color: var(--ink); background: #fff6d8; color: var(--ink); }
+.chips.pairs input:not(:checked) + span svg { opacity: .45; }
+input[type=text] { width: 100%; padding: 10px 12px; border: 2px solid var(--line); border-radius: var(--r); background: #fff; }
+input[type=text]:hover { border-color: #9fb0ac; }
+.check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; font-weight: 700; }
+.check input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--green); flex: none; }
+.check .hint { font-weight: 400; margin: 2px 0 0; }
+.go { padding: 14px 22px 18px; border-top: 1px solid var(--line); background: #fff; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 8px 16px; border-radius: var(--r); border: 2px solid var(--ink); background: #fff; font-weight: 800; }
+.btn:hover { background: var(--tint); }
+.btn.main { width: 100%; background: var(--sun); min-height: 54px; font-size: 1.125rem; box-shadow: 0 4px 0 var(--ink); transition: transform .08s, box-shadow .08s; }
+.btn.main:hover { background: #ffd35c; }
+.btn.main:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.btn[disabled] { opacity: .6; cursor: progress; }
+.go .hint { text-align: center; margin-top: 12px; }
+
+/* Blätter auf der Schneidematte */
+main { padding: 24px clamp(16px, 2.6vw, 40px) 48px; }
+.bar { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+.btns { display: flex; gap: 10px; flex-wrap: wrap; }
+.note { flex-basis: 100%; margin: 0; color: #fff; font-weight: 700; overflow-wrap: anywhere; }
+.note:empty { display: none; }
+h2 { color: #fff; font-size: 1.25rem; margin: 0; font-weight: 800; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 26px 24px; }
+.card { min-width: 0; }
+.sheet { display: block; width: 100%; padding: 0; border: 0; background: #fff; border-radius: 3px; box-shadow: 0 2px 4px rgba(0,0,0,.22), 0 10px 22px rgba(0,0,0,.2); aspect-ratio: 210 / 297; transition: transform .15s; cursor: zoom-in; overflow: hidden; }
+.sheet:hover { transform: translateY(-3px); }
+.sheet svg, .big svg { display: block; width: 100%; height: 100%; }
+.sol .sheet { cursor: default; }
+.sol .sheet:hover { transform: none; }
+.tools { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 36px); gap: 0 6px; align-items: center; margin-top: 10px; color: #fff; line-height: 1.25; }
+.tools b { grid-area: 1 / 1; font-weight: 800; }
+.tools .lvl { grid-area: 2 / 1; font-size: .9375rem; font-variant-numeric: tabular-nums; }
+.tools .ib { grid-row: 1 / 3; }
+.ib { width: 36px; height: 36px; flex: none; display: inline-grid; place-items: center; border-radius: 10px; border: 0; background: rgba(0,0,0,.25); color: #fff; font-size: 1.25rem; font-weight: 800; line-height: 1; padding: 0; }
+.ib:hover { background: rgba(0,0,0,.45); }
+.ib[disabled] { opacity: .35; cursor: default; }
+.ib svg { width: 20px; height: 20px; }
+.tools :focus-visible, .sheet:focus-visible, .bar :focus-visible { outline-color: var(--sun); }
+
+/* Großansicht zum Ansehen und Malen */
+dialog { border: 0; padding: 0; background: none; max-width: none; max-height: none; width: 100vw; height: 100dvh; margin: 0; color: var(--ink); overflow: hidden; overscroll-behavior: contain; }
+dialog::backdrop { background: rgba(12,40,33,.86); }
+.view { height: 100%; display: grid; grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr); grid-template-areas: "stage" "box" "acts"; }
+.stage { grid-area: stage; } .box { grid-area: box; } .acts { grid-area: acts; }
+.box { background: #fff; padding: 8px 8px 0; display: grid; grid-template-columns: repeat(8, minmax(0, 54px)); gap: 4px 0; justify-content: center; justify-items: center; align-items: center; }
+.box .pen, .box .btn.sq { width: 100%; max-width: 42px; }
+.rubring { position: absolute; border: 2px solid var(--ink); border-radius: 50%; background: rgba(255,255,255,.35); transform: translate(-50%, -50%); pointer-events: none; }
+@media (orientation: landscape) {
+  .view { grid-template: minmax(0, 1fr) auto / auto minmax(0, 1fr); grid-template-areas: "box stage" "acts acts"; }
+  .box { align-self: center; margin-left: 12px; padding: 8px; border-radius: 16px; grid-template-columns: repeat(2, 46px); }
+}
+@media (orientation: landscape) and (max-height: 500px) { .box { grid-template-columns: repeat(3, 42px); gap: 0; padding: 4px; margin-left: 6px; } }
+.stage { position: relative; overflow: hidden; isolation: isolate; min-height: 0; cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.big { position: absolute; background: #fff; border-radius: 3px; box-shadow: 0 12px 40px rgba(0,0,0,.4); overflow: hidden; }
+#ink { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: multiply; }   /* Wände bleiben unter der Farbe sichtbar */
+.zoomhint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); margin: 0; padding: 6px 14px; border-radius: 99px; background: var(--ink); color: #fff; font-size: .875rem; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.acts { background: #fff; padding: 10px 16px; display: flex; gap: 10px 26px; justify-content: center; flex-wrap: wrap; align-items: center; }
+.acts > div { display: flex; align-items: center; gap: 8px; }
+.btn.sq { padding: 0; width: 42px; }
+dialog .btn svg { width: 22px; height: 22px; flex: none; }
+dialog .btn[disabled] { opacity: .35; cursor: default; }
+.pageno { min-width: 4.2em; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pens { display: contents; }
+.sq[aria-pressed=true] { background: var(--sun); }
+.pen { width: 40px; height: 42px; padding: 0; border: 0; background: none; display: grid; place-items: center; }
+.pen i { width: 26px; height: 26px; border-radius: 50%; background: var(--c); transition: transform .1s; }
+.pen:hover i { transform: scale(1.1); }
+.pen[aria-pressed=true] i { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--ink); }
+.tog { position: relative; cursor: pointer; }
+.tog input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.tog:has(input:checked) { background: var(--sun); }
+.tog:has(input:focus-visible) { outline: 3px solid #1f7ae0; outline-offset: 2px; }
+.tip { margin: 2px 0 0; color: #fff; font-size: .9375rem; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 860px) {
+  .app { display: block; }
+  .panel { position: static; height: auto; box-shadow: none; }
+  .scroll { overflow: visible; }
+  .go { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 10px 16px 14px; box-shadow: 0 -4px 16px rgba(0,0,0,.18); }
+  .go .hint { margin-top: 8px; }
+  main { padding-bottom: 130px; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 22px 16px; }
+  html:has(dialog[open]) { overflow: hidden; }
+  .acts { padding: 8px 8px max(8px, env(safe-area-inset-bottom)); gap: 6px 8px; }
+  .acts > div { gap: 4px; }
+  .acts .lab { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .acts .btn { padding: 0; width: 42px; }
+  .pageno { min-width: 2.8em; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Strg+P druckt direkt die Blätter */
+@page { size: A4 portrait; margin: 0; }
+@media print {
+  body { background: none; }
+  .panel, .bar, .tools, dialog { display: none !important; }
+  .app, .grid, main, .card { display: block; padding: 0; margin: 0; }
+  .sheet { width: 210mm; height: 296.9mm; box-shadow: none; border-radius: 0; transform: none !important; break-after: page; break-inside: avoid; }
+  .card:last-child .sheet { break-after: auto; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <form class="panel" id="form" novalidate data-aria="settings">
+    <div class="scroll">
+      <div class="brand"><span id="logo" aria-hidden="true"></span><h1 data-t="h1"></h1>
+        <select id="lang" aria-label="Sprache / Language / Langue" autocomplete="off"><option value="de" lang="de">Deutsch</option><option value="en" lang="en">English</option><option value="fr" lang="fr">Français</option></select></div>
+
+      <fieldset>
+        <legend data-t="age"></legend>
+        <div class="seg" id="ages"></div>
+        <p class="hint" data-t="ageHint"></p>
+      </fieldset>
+
+      <fieldset>
+        <legend data-t="amount"></legend>
+        <div class="row"><label for="count" data-t="count"></label><input type="range" id="count" min="1" max="100"><input type="number" id="countNum" min="1" max="100" inputmode="numeric" data-aria="countNum"></div>
+        <div class="row"><label for="from" data-t="first"></label><input type="range" id="from" min="1" max="10" step="0.5"><output id="oFrom" for="from"></output></div>
+        <div class="row"><label for="to" data-t="last"></label><input type="range" id="to" min="1" max="10" step="0.5"><output id="oTo" for="to"></output></div>
+        <div class="stairs" id="stairs" aria-hidden="true"></div>
+        <div class="under"><p class="hint" data-t="stairHint"></p><button type="button" class="link" id="even" hidden data-t="even"></button></div>
+      </fieldset>
+
+      <fieldset>
+        <legend data-t="shapesTitle"></legend>
+        <div class="chips" id="shapes"></div>
+        <p class="hint" id="shapeHint"></p>
+      </fieldset>
+
+      <fieldset>
+        <legend data-t="picsTitle"></legend>
+        <div class="chips pairs" id="themes"></div>
+        <div class="seg" id="colors" style="margin-top:10px">
+          <label><input type="radio" name="color" value="bunt"><span data-t="coloured"></span></label>
+          <label><input type="radio" name="color" value="malen"><span data-t="outline"></span></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <label class="label" for="name" data-t="name"></label>
+        <input type="text" id="name" maxlength="30" autocomplete="off" data-ph="nameHint">
+      </fieldset>
+
+      <fieldset>
+        <label class="check"><input type="checkbox" id="sol"><span><span data-t="sol"></span><span class="hint" style="display:block" data-t="solHint"></span></span></label>
+      </fieldset>
+    </div>
+    <div class="go">
+      <button type="submit" class="btn main" id="dl" data-t="dl"></button>
+      <p class="hint" id="sum" aria-live="polite"></p>
+    </div>
+  </form>
+
+  <main>
+    <div class="bar"><div><h2 data-t="preview"></h2><p class="tip" data-t="tip"></p></div>
+      <div class="btns"><button type="button" class="btn" id="copy" data-t="copy"></button><button type="button" class="btn" id="reroll" data-t="rerollAll"></button></div>
+      <p class="note" id="note" role="status"></p></div>
+    <div class="grid" id="grid"></div>
+  </main>
+</div>
+
+<dialog id="dlg" data-aria="bigView">
+  <div class="view">
+    <div class="stage" id="stage">
+      <div class="big" id="big"></div>
+      <canvas id="ink" aria-hidden="true"></canvas>
+      <div class="rubring" id="ring" hidden></div>
+      <p class="zoomhint" id="zoomHint" data-t="zoomHint"></p>
+    </div>
+    <div class="box">
+      <div class="pens" id="pens"></div>
+      <button type="button" class="btn sq" id="rub" data-aria="rub" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 20L3.5 15L14 4.5L20.5 11L11.5 20ZM8.5 10L15 16.5M8.5 20H20.5"/></svg></button>
+      <button type="button" class="btn sq" id="undo" data-aria="undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5L3.5 9.5L8 14"/><path d="M4 9.5H14.5A5 5 0 0 1 14.5 19.5H9"/></svg></button>
+      <button type="button" class="btn sq" id="wipe" data-aria="wipe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7H20M9 7V4H15V7M6 7L7 20H17L18 7M10 11V16M14 11V16"/></svg></button>
+    </div>
+    <div class="acts">
+      <div>
+        <button type="button" class="btn sq" id="prev" data-aria="prev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5L8 12L15 19"/></svg></button>
+        <span class="pageno" id="pageno"></span>
+        <button type="button" class="btn sq" id="next" data-aria="next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5L16 12L9 19"/></svg></button>
+      </div>
+      <div>
+        <label class="btn tog"><input type="checkbox" id="showSol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18H15M10 21H14M9 15C9 13 6 12 6 8.5A6 6 0 0 1 18 8.5C18 12 15 13 15 15Z"/></svg><span class="lab" data-t="showSol"></span></label>
+        <button type="button" class="btn" id="rollOne"><span class="lab" data-t="reroll"></span></button>
+        <button type="button" class="btn" id="one"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4V15M7 10.5L12 15.5L17 10.5M5 20H19"/></svg><span class="lab" data-t="one"></span></button>
+        <button type="button" class="btn" id="close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg><span class="lab" data-t="close"></span></button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<script id="kern">
+'use strict';
+/* =====================================================================
+   KERN: Zufall, Labyrinthe, Bilder, Blatt-Aufbau, PDF.
+   Alle Maße in Millimetern auf einem A4-Blatt (210 × 297), y nach unten.
+   Vorschau (SVG) und PDF entstehen aus derselben Liste von Zeichenbefehlen.
+   ===================================================================== */
+const A4 = { w: 210, h: 297 };
+const AREA = { x: 12, w: 186, h: 209, top: 23, bottom: 278 };   // Platz fürs Labyrinth samt Bildern
+const ICON = 20, GAP = 4.5;                                     // Bildgröße, Abstand zur Öffnung
+const MAXLEVEL = 10;
+const n2 = v => { const s = (Math.round(v * 100) / 100).toString(); return s === '-0' ? '0' : s; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ---------- Zufall mit Startwert: gleiche Einstellungen = gleiche Blätter ---------- */
+function hash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  h ^= h >>> 13; h = Math.imul(h, 1540483477); return (h ^ (h >>> 15)) >>> 0;
+}
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const pick = (arr, rnd) => arr[Math.floor(rnd() * arr.length)];
+
+/* ---------- Schwierigkeit ----------
+   Stufe 1 … 10 bestimmt zweierlei: wie viele Felder das Labyrinth hat (also wie schmal
+   die Gänge sind) und wie viel Umweg es verlangt (Lösungsweg + Tiefe der Sackgassen). */
+const extra = (L, top) => Math.pow(top, Math.pow(Math.max(0, L - 5) / 5, 1.5));   // ab Stufe 5 zunehmend schwerer, bei Stufe 10 top-mal so viel
+const cellsFor = L => 30 * Math.pow(1020 / 30, (L - 1) / 9) * extra(L, 1.76);
+const effortFor = L => 24 * Math.pow(740 / 24, (L - 1) / 9) * extra(L, 2);
+
+/* ---------- Umrisse ---------- */
+const MASKS = {
+  herz: { aspect: 0.965, minCols: 7, odd: true, inside(u, v) {
+    const x = u * 2.28 - 1.14, y = 1.2 - v * 2.2, k = x * x + y * y - 1;
+    return k * k * k - x * x * y * y * y <= 0;
+  } },
+  burg: { aspect: 1.0, minCols: 9, inside(u, v, cols) {
+    const k = Math.floor(u * 9), r = v * 9;
+    if (k < 3 || k > 5) return r >= 1 || k % 2 === 0;
+    if (r < 3) return false;
+    if (r < 4) return k === 4;
+    return !(cols >= 18 && k === 4 && r >= 7.4);
+  } },
+  tanne: { aspect: 1.12, minCols: 9, odd: true, inside(u, v) {
+    const d = Math.abs(u - 0.5);
+    const tier = (a, b, w0, w1) => v >= a && v < b && d <= w0 + (w1 - w0) * (v - a) / (b - a);
+    return tier(0, 0.3, 0.05, 0.3) || tier(0.3, 0.58, 0.14, 0.42) || tier(0.58, 0.88, 0.2, 0.52) || (v >= 0.88 && d <= 0.1);
+  } },
+  katze: { aspect: 0.95, minCols: 13, odd: true, inside(u, v) {
+    const x = (u - 0.5) / 0.505, y = (v - 0.62) / 0.385;
+    if (x * x + y * y <= 1) return true;
+    const e = Math.min(u, 1 - u);                       // Ohren: Dreieck, links wie rechts
+    return v < 0.62 && e >= 0.055 && e <= 0.1 + v * 1.15 && v >= 0 && e < 0.45;
+  } }
+};
+for (const m of Object.values(MASKS)) {                 // Flächenanteil des Umrisses ausmessen
+  let c = 0; for (let i = 0; i < 90; i++) for (let j = 0; j < 90; j++) if (m.inside((i + 0.5) / 90, (j + 0.5) / 90, 90)) c++;
+  m.fill = c / 8100;
+}
+const SHAPES = { rechteck: {}, kreis: {}, wabe: {}, herz: {}, burg: {}, tanne: {}, katze: {} };   // Namen stehen in TEXT
+function maskCols(m, N) {
+  let c = Math.round(Math.sqrt(N / (m.fill * m.aspect)));
+  if (m.odd && c % 2 === 0) c++;
+  return c;
+}
+/* Manche Umrisse brauchen genug Felder, damit man sie erkennt. */
+function minLevel(shape) {
+  const m = MASKS[shape]; if (!m) return 1;
+  for (let L = 1; L <= MAXLEVEL; L += 0.5) if (maskCols(m, cellsFor(L)) >= m.minCols) return L;
+  return MAXLEVEL;
+}
+for (const k in SHAPES) SHAPES[k].min = minLevel(k);
+
+/* ---------- Felder und Wände ----------
+   Ein Gitter: cells [{x,y}], edges [{a,b,g}] mit b = -1 am Rand.
+   g = ['L',x1,y1,x2,y2] oder ['A',r,t0,t1] (Bogen um 0,0). */
+function squareGrid(cols, rows, inside) {
+  const s = Math.min(AREA.w / cols, AREA.h / rows), id = new Int32Array(cols * rows).fill(-1);
+  const at = (c, r) => c < 0 || r < 0 || c >= cols || r >= rows ? -1 : id[r * cols + c];
+  // größtes zusammenhängendes Stück behalten
+  const seen = new Uint8Array(cols * rows); let best = [];
+  for (let i = 0; i < cols * rows; i++) {
+    if (seen[i] || !inside(i % cols, Math.floor(i / cols))) continue;
+    const comp = [i]; seen[i] = 1;
+    for (let h = 0; h < comp.length; h++) {
+      const c = comp[h] % cols, r = Math.floor(comp[h] / cols);
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const cc = c + dc, rr = r + dr, j = rr * cols + cc;
+        if (cc < 0 || rr < 0 || cc >= cols || rr >= rows || seen[j] || !inside(cc, rr)) continue;
+        seen[j] = 1; comp.push(j);
+      }
+    }
+    if (comp.length > best.length) best = comp;
+  }
+  best.sort((a, b) => a - b);
+  const ox = -cols * s / 2, oy = -rows * s / 2, cells = [], edges = [];
+  best.forEach((i, k) => { id[i] = k; const c = i % cols, r = Math.floor(i / cols); cells.push({ c, r, x: ox + (c + 0.5) * s, y: oy + (r + 0.5) * s }); });
+  const H = (c, r) => ['L', ox + c * s, oy + r * s, ox + (c + 1) * s, oy + r * s];
+  const V = (c, r) => ['L', ox + c * s, oy + r * s, ox + c * s, oy + (r + 1) * s];
+  const top = [], bot = [];
+  const rmin = Math.min(...cells.map(q => q.r)), rmax = Math.max(...cells.map(q => q.r));
+  cells.forEach((q, k) => {
+    const { c, r } = q, R = at(c + 1, r), D = at(c, r + 1);
+    if (at(c, r - 1) < 0) { if (r === rmin) top.push(edges.length); edges.push({ a: k, b: -1, g: H(c, r), dir: [0, -1] }); }
+    if (at(c - 1, r) < 0) edges.push({ a: k, b: -1, g: V(c, r) });
+    edges.push({ a: k, b: R, g: V(c + 1, r) });
+    if (D < 0 && r === rmax) bot.push(edges.length);
+    edges.push({ a: k, b: D, g: H(c, r + 1), dir: [0, 1] });
+  });
+  const side = (list, right) => {                        // Öffnungen am linken bzw. rechten Viertel
+    const xs = list.map(e => cells[edges[e].a].c), lo = Math.min(...xs), hi = Math.max(...xs), q = Math.max(0, (hi - lo) * 0.22);
+    return list.filter((e, i) => right ? xs[i] >= hi - q : xs[i] <= lo + q);
+  };
+  return { s, cells, edges, half: [cols * s / 2, rows * s / 2],
+    ends(rnd) { const m = rnd() < 0.5; return { start: pick(side(top, m), rnd), goal: pick(side(bot, !m), rnd) }; } };
+}
+function hexGrid(N) {
+  let n = 2; while (3 * (n + 1) * (n + 1) + 3 * (n + 1) + 1 <= N * 1.25) n++;
+  n = Math.max(3, n);
+  const s = Math.min(AREA.w / (3 * n + 2), AREA.h / ((2 * n + 1) * Math.sqrt(3))), h = s * Math.sqrt(3) / 2;
+  const id = new Map(), cells = [], edges = []; let start = 0, goal = 0;
+  for (let q = -n; q <= n; q++) for (let r = -n; r <= n; r++) if (Math.abs(q + r) <= n) { id.set(q + ',' + r, cells.length); cells.push({ q, r, x: 1.5 * s * q, y: 2 * h * (r + q / 2) }); }
+  const P = [[s, 0], [s / 2, h], [-s / 2, h], [-s, 0], [-s / 2, -h], [s / 2, -h]];
+  const NB = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];   // passend zur Kante P[i]–P[i+1]
+  cells.forEach((c, k) => NB.forEach(([dq, dr], i) => {
+    const j = id.get((c.q + dq) + ',' + (c.r + dr)), b = j === undefined ? -1 : j;
+    if (b >= 0 && b < k) return;
+    const p = P[i], q = P[(i + 1) % 6];
+    if (b < 0 && c.q === 0 && c.r === -n && i === 4) start = edges.length;
+    if (b < 0 && c.q === 0 && c.r === n && i === 1) goal = edges.length;
+    edges.push({ a: k, b, g: ['L', c.x + p[0], c.y + p[1], c.x + q[0], c.y + q[1]], dir: i === 4 ? [0, -1] : i === 1 ? [0, 1] : undefined });
+  }));
+  return { s: 2 * h, cells, edges, half: [(1.5 * n + 1) * s, (2 * n + 1) * h], ends: () => ({ start, goal }) };
+}
+function polarGrid(N, rnd) {
+  const R = AREA.w / 2; let w = 20, r0 = 20, rings = 1;
+  for (let i = 0; i < 30; i++) { r0 = clamp(w * 0.85, 13.5, 21); w = (w + Math.sqrt(Math.PI * (R * R - r0 * r0) / N)) / 2; }
+  rings = Math.max(2, Math.round((R - r0) / w)); w = (R - r0) / rings;
+  const cells = [{ x: 0, y: 0, rad: 0, t: 0 }], edges = [], ringStart = [], counts = [];
+  let cnt = Math.max(6, Math.round(2 * Math.PI * (r0 + w / 2) / (w * 1.15)));
+  for (let k = 0; k < rings; k++) {
+    const rm = r0 + (k + 0.5) * w;
+    if (k && 2 * Math.PI * rm / cnt > 1.55 * w) cnt *= 2;
+    counts.push(cnt); ringStart.push(cells.length);
+    for (let i = 0; i < cnt; i++) cells.push({ k, i, rad: rm, t: 2 * Math.PI * (i + 0.5) / cnt });
+  }
+  const c = counts[rings - 1], open = Math.floor(rnd() * c);
+  // ganzes Labyrinth so drehen, dass die Öffnung oben oder unten liegt (dort ist Platz fürs Bild)
+  const want = (rnd() < 0.5 ? -1 : 1) * (50 + rnd() * 80) * Math.PI / 180;
+  const turn = want - 2 * Math.PI * (open + 0.5) / c;
+  let start = 0;
+  for (let k = 0; k < rings; k++) for (let i = 0; i < counts[k]; i++) {
+    const a = ringStart[k] + i, da = 2 * Math.PI / counts[k], t0 = i * da + turn, t1 = t0 + da, r = r0 + k * w;
+    cells[a].t += turn; cells[a].x = cells[a].rad * Math.cos(cells[a].t); cells[a].y = cells[a].rad * Math.sin(cells[a].t);
+    const inner = k ? ringStart[k - 1] + Math.floor(i * counts[k - 1] / counts[k]) : 0;
+    edges.push({ a, b: inner, g: ['A', r, t0, t1] });
+    edges.push({ a, b: ringStart[k] + (i + 1) % counts[k], g: ['L', r * Math.cos(t1), r * Math.sin(t1), (r + w) * Math.cos(t1), (r + w) * Math.sin(t1)] });
+    if (k === rings - 1) { if (i === open) start = edges.length; edges.push({ a, b: -1, g: ['A', R, t0, t1], dir: [Math.cos(want), Math.sin(want)] }); }
+  }
+  return { s: w, cells, edges, half: [R, R], room: r0, polar: true, ends: () => ({ start, goal: -1 }) };
+}
+function gridFor(shape, L, rnd) {
+  const N = cellsFor(L);
+  if (shape === 'kreis') return polarGrid(N, rnd);
+  if (shape === 'wabe') return hexGrid(N);
+  const m = MASKS[shape];
+  if (m) {
+    const cols = Math.max(m.minCols, maskCols(m, N)), rows = Math.round(cols * m.aspect);
+    return squareGrid(cols, rows, (c, r) => m.inside((c + 0.5) / cols, (r + 0.5) / rows, cols));
+  }
+  const s = Math.sqrt(AREA.w * AREA.h / N);
+  return squareGrid(Math.round(AREA.w / s), Math.round(AREA.h / s), () => true);
+}
+
+/* ---------- Gänge graben ----------
+   Wachsender Baum: jedes Feld ist erreichbar und es gibt genau einen Weg zum Ziel.
+   p nahe 1 = lange, gewundene Gänge; p klein = viele kurze Sackgassen. */
+function carve(grid, rnd, p) {
+  const n = grid.cells.length, seen = new Uint8Array(n), open = new Uint8Array(grid.edges.length);
+  if (!grid.nb) {
+    grid.nb = Array.from({ length: n }, () => []);
+    grid.edges.forEach((e, i) => { if (e.b >= 0) { grid.nb[e.a].push([e.b, i]); grid.nb[e.b].push([e.a, i]); } });
+  }
+  const first = grid.polar ? 1 : 0;                      // Kreis: die Mitte bekommt am Schluss genau eine Tür
+  if (first) seen[0] = 1;
+  const act = [first + Math.floor(rnd() * (n - first))]; seen[act[0]] = 1;
+  const free = [];
+  while (act.length) {
+    const k = rnd() < p ? act.length - 1 : Math.floor(rnd() * act.length); free.length = 0;
+    for (const q of grid.nb[act[k]]) if (!seen[q[0]]) free.push(q);
+    if (!free.length) { if (k === act.length - 1) act.pop(); else act.splice(k, 1); continue; }
+    const [j, e] = pick(free, rnd); seen[j] = 1; open[e] = 1; act.push(j);
+  }
+  if (first) open[pick(grid.nb[0], rnd)[1]] = 1;
+  return open;
+}
+/* Lösungsweg und Aufwand: Schritte zum Ziel plus die Tiefe jeder Sackgasse, in die man abbiegen kann. */
+function solve(grid, open, from, to) {
+  const n = grid.cells.length, prev = new Int32Array(n).fill(-2), order = [from]; prev[from] = -1;
+  for (let h = 0; h < order.length; h++) for (const [j, e] of grid.nb[order[h]]) if (open[e] && prev[j] === -2) { prev[j] = order[h]; order.push(j); }
+  const path = []; for (let c = to; c >= 0; c = prev[c]) path.push(c);
+  path.reverse();
+  const on = new Uint8Array(n); for (const c of path) on[c] = 1;
+  const deep = new Int32Array(n); let side = 0;
+  for (let h = order.length - 1; h > 0; h--) { const c = order[h]; if (on[c]) continue; const d = deep[c] + 1; if (on[prev[c]]) side += d; else if (d > deep[prev[c]]) deep[prev[c]] = d; }
+  return { path, effort: path.length + side, reached: order.length };
+}
+function makeMaze(shape, L, seed) {
+  const rnd = rng(hash(seed + '|' + shape)), grid = gridFor(shape, L, rnd), aim = Math.log(effortFor(L));
+  let best = null; const tries = grid.cells.length > 500 ? 20 : 30, mix = L > 7 ? [0.85, 0.95, 1, 1] : [0.35, 0.7, 0.85, 0.95, 1];
+  for (let t = 0; t < tries; t++) {
+    const open = carve(grid, rnd, pick(mix, rnd)), ends = grid.ends(rnd);
+    const from = grid.edges[ends.start].a, to = ends.goal < 0 ? 0 : grid.edges[ends.goal].a;
+    const s = solve(grid, open, from, to), miss = Math.abs(Math.log(s.effort) - aim);
+    if (!best || miss < best.miss) best = { open, ends, miss, ...s };
+    if (best.miss < 0.01) break;                          // nah genug an der gewünschten Schwierigkeit
+  }
+  best.open[best.ends.start] = 1; if (best.ends.goal >= 0) best.open[best.ends.goal] = 1;
+  return layoutMaze(shape, L, grid, best);
+}
+
+/* ---------- Aus Feldern werden Linien ---------- */
+function arcPath(r, t0, t1, move) {                      // Kreisbogen als Bézierkurven
+  const k = Math.max(1, Math.ceil(Math.abs(t1 - t0) / (Math.PI / 4))), d = (t1 - t0) / k, f = 4 / 3 * Math.tan(d / 4) * r;
+  let s = move ? `M${n2(r * Math.cos(t0))} ${n2(r * Math.sin(t0))}` : '';
+  for (let i = 0; i < k; i++) {
+    const a = t0 + i * d, b = a + d, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+    s += `C${n2(r * ca - f * sa)} ${n2(r * sa + f * ca)} ${n2(r * cb + f * sb)} ${n2(r * sb - f * cb)} ${n2(r * cb)} ${n2(r * sb)}`;
+  }
+  return s;
+}
+function wallPath(grid, open) {
+  let out = ''; const hor = new Map(), ver = new Map(), arcs = new Map();
+  const put = (m, k, a, b) => { k = n2(k); if (!m.has(k)) m.set(k, []); m.get(k).push([a, b]); };
+  const runs = list => { list.sort((a, b) => a[0] - b[0]); const r = []; for (const q of list) { const l = r[r.length - 1]; if (l && q[0] - l[1] < 1e-4) l[1] = Math.max(l[1], q[1]); else r.push(q.slice()); } return r; };
+  grid.edges.forEach((e, i) => {
+    if (open[i]) return; const g = e.g;
+    if (g[0] === 'A') put(arcs, g[1], g[2], g[3]);
+    else if (Math.abs(g[2] - g[4]) < 1e-6) put(hor, g[2], Math.min(g[1], g[3]), Math.max(g[1], g[3]));
+    else if (Math.abs(g[1] - g[3]) < 1e-6) put(ver, g[1], Math.min(g[2], g[4]), Math.max(g[2], g[4]));
+    else out += `M${n2(g[1])} ${n2(g[2])}L${n2(g[3])} ${n2(g[4])}`;
+  });
+  for (const [y, l] of hor) for (const [a, b] of runs(l)) out += `M${n2(a)} ${y}L${n2(b)} ${y}`;
+  for (const [x, l] of ver) for (const [a, b] of runs(l)) out += `M${x} ${n2(a)}L${x} ${n2(b)}`;
+  for (const [r, l] of arcs) for (const [a, b] of runs(l)) out += arcPath(+r, a, b, true);
+  return out;
+}
+function layoutMaze(shape, L, grid, best) {
+  const E = grid.edges, C = grid.cells, mid = g => g[0] === 'A' ? [g[1] * Math.cos((g[2] + g[3]) / 2), g[1] * Math.sin((g[2] + g[3]) / 2)] : [(g[1] + g[3]) / 2, (g[2] + g[4]) / 2];
+  const gate = i => { const m = mid(E[i].g), d = E[i].dir; return { x: m[0], y: m[1], dx: d[0], dy: d[1] }; };
+  const A = gate(best.ends.start), B = best.ends.goal < 0 ? null : gate(best.ends.goal);
+  // Lösungslinie
+  const a0 = C[best.path[0]]; let line = `M${n2(A.x + A.dx * 2.2)} ${n2(A.y + A.dy * 2.2)}L${n2(a0.x)} ${n2(a0.y)}`;
+  let at = a0.t, pend = a0.t;                            // Kreis: Winkel der Linie und des aktuellen Felds (fortlaufend gezählt)
+  for (let i = 1; i < best.path.length; i++) {
+    const p = C[best.path[i - 1]], q = C[best.path[i]];
+    if (!grid.polar) { line += `L${n2(q.x)} ${n2(q.y)}`; continue; }
+    const near = t => t - 2 * Math.PI * Math.round((t - pend) / (2 * Math.PI));
+    if (q.rad === p.rad) { pend = near(q.t); continue; }  // im Ring weiter: erst am nächsten Durchgang zeichnen
+    const door = near(q.rad < p.rad ? p.t : q.t), r = q.rad || grid.room * 0.72;
+    line += arcTo(p.rad, at, door) + `L${n2(r * Math.cos(door))} ${n2(r * Math.sin(door))}`;
+    at = pend = door; if (q.rad) pend = near(q.t);
+  }
+  if (B) line += `L${n2(B.x + B.dx * 2.2)} ${n2(B.y + B.dy * 2.2)}`;
+  // Bilder an die Öffnungen setzen, dann alles mittig aufs Blatt
+  const lim = AREA.w / 2 - ICON / 2, spot = g => {
+    const d = GAP + ICON / 2 * Math.max(1, (Math.abs(g.dx) + Math.abs(g.dy)) * 0.95);   // schräg stehende Bilder brauchen etwas mehr Abstand
+    return { x: clamp(g.x + g.dx * d, -lim, lim), y: g.y + g.dy * d, size: ICON };
+  };
+  const from = spot(A), to = B ? spot(B) : { x: 0, y: 0, size: Math.min(28, grid.room * 1.24) };
+  const y0 = Math.min(-grid.half[1], from.y - ICON / 2, to.y - to.size / 2), y1 = Math.max(grid.half[1], from.y + ICON / 2, to.y + to.size / 2);
+  return { shape, level: L, cells: C.length, steps: best.path.length, effort: best.effort, reached: best.reached, corridor: grid.s,
+    walls: wallPath(grid, best.open), line, from, to, gates: B ? [A, { ...B, out: true }] : [A],
+    wall: clamp(grid.s * 0.1, 0.45, 2), ox: A4.w / 2, oy: (AREA.top + AREA.bottom) / 2 - (y0 + y1) / 2 };
+}
+const arcTo = (r, t0, t1) => Math.abs(t1 - t0) < 1e-6 ? '' : arcPath(r, t0, t1, false);
+
+/* ---------- Bilder ----------
+   Kleine Zeichensprache im Kasten 100 × 100: M L C Z wie in SVG, dazu Q, E (Ellipse: cx cy rx ry [Drehung])
+   und R (Rechteck mit runden Ecken: x y b h r). Wird in reine M/L/C/Z-Pfade übersetzt. */
+function ellipseArc(cx, cy, rx, ry, rot, a0, a1, move) {
+  const k = Math.max(1, Math.ceil(Math.abs(a1 - a0) / 90 - 1e-9)), d = (a1 - a0) / k * Math.PI / 180, f = 4 / 3 * Math.tan(d / 4), c = Math.cos(rot * Math.PI / 180), s = Math.sin(rot * Math.PI / 180);
+  const P = (x, y) => `${n2(cx + x * rx * c - y * ry * s)} ${n2(cy + x * rx * s + y * ry * c)}`;
+  let a = a0 * Math.PI / 180, o = (move || 'M') + P(Math.cos(a), Math.sin(a));
+  for (let i = 0; i < k; i++) { const b = a + d; o += `C${P(Math.cos(a) - f * Math.sin(a), Math.sin(a) + f * Math.cos(a))} ${P(Math.cos(b) + f * Math.sin(b), Math.sin(b) - f * Math.cos(b))} ${P(Math.cos(b), Math.sin(b))}`; a = b; }
+  return o;
+}
+function glyph(src) {
+  const t = src.match(/[A-Z]|-?\d*\.?\d+/g); let i = 0, o = '', x = 0, y = 0, cmd = '';
+  const num = () => +t[i++];
+  while (i < t.length) {
+    if (/[A-Z]/.test(t[i])) cmd = t[i++];
+    if (cmd === 'Z') o += 'Z';
+    else if (cmd === 'M' || cmd === 'L') { x = num(); y = num(); o += `${cmd}${n2(x)} ${n2(y)}`; if (cmd === 'M') cmd = 'L'; }
+    else if (cmd === 'C') { const v = [num(), num(), num(), num(), num(), num()]; x = v[4]; y = v[5]; o += 'C' + v.map(n2).join(' '); }
+    else if (cmd === 'Q') { const a = num(), b = num(), c = num(), d = num(); o += 'C' + [x + (a - x) * 2 / 3, y + (b - y) * 2 / 3, c + (a - c) * 2 / 3, d + (b - d) * 2 / 3, c, d].map(n2).join(' '); x = c; y = d; }
+    else if (cmd === 'E') { const v = [num(), num(), num(), num()], r = i < t.length && !/[A-Z]/.test(t[i]) ? num() : 0; o += ellipseArc(...v, r, 0, 360) + 'Z'; }
+    else if (cmd === 'R') {
+      const [a, b, w, h, r] = [num(), num(), num(), num(), num()], k = r * 0.4477;
+      o += `M${n2(a + r)} ${n2(b)}L${n2(a + w - r)} ${n2(b)}C${n2(a + w - k)} ${n2(b)} ${n2(a + w)} ${n2(b + k)} ${n2(a + w)} ${n2(b + r)}L${n2(a + w)} ${n2(b + h - r)}C${n2(a + w)} ${n2(b + h - k)} ${n2(a + w - k)} ${n2(b + h)} ${n2(a + w - r)} ${n2(b + h)}L${n2(a + r)} ${n2(b + h)}C${n2(a + k)} ${n2(b + h)} ${n2(a)} ${n2(b + h - k)} ${n2(a)} ${n2(b + h - r)}L${n2(a)} ${n2(b + r)}C${n2(a)} ${n2(b + k)} ${n2(a + k)} ${n2(b)} ${n2(a + r)} ${n2(b)}Z`;
+    } else throw new Error('Unbekannter Befehl ' + cmd);
+  }
+  return o;
+}
+const INK = '#26323a';
+/* Eintrag: [Füllfarbe, Pfad]. 'K' = schwarz gefüllt, '-' = nur Linie, '~' davor = ohne Umriss */
+const ICONS = {
+  maus: [['#b8c0cc', 'E 23 31 19 19'], ['#f6b6c6', 'E 23 31 10.5 10.5'], ['#b8c0cc', 'E 77 31 19 19'], ['#f6b6c6', 'E 77 31 10.5 10.5'],
+    ['#ccd3dd', 'M 50 30 C 72 30 82 46 80 60 C 78 78 62 91 50 91 C 38 91 22 78 20 60 C 18 46 28 30 50 30 Z'],
+    ['K', 'E 39 55 4 5.2 E 61 55 4 5.2'], ['-', 'M 34 71 L 10 67 M 34 76 L 12 82 M 66 71 L 90 67 M 66 76 L 88 82'], ['-', 'M 41 79 Q 46 85 50 79 Q 54 85 59 79'], ['#f08aa5', 'E 50 72 6.5 5']],
+  kaese: [['#ffe48f', 'M 7 52 L 64 20 C 82 22 92 36 93 52 Z'], ['#ffcb3d', 'M 7 52 L 93 52 L 93 84 L 7 84 Z'], ['#e9a51c', 'E 27 68 7.5 7.5 E 54 74 5 5 E 75 65 8 8'], ['#e9a51c', 'E 62 38 7 4.5']],
+  hase: [['#e9dccb', 'E 35 27 10.5 24 -7'], ['#f6b6c6', 'E 35 29 5 16 -7'], ['#e9dccb', 'E 65 27 10.5 24 7'], ['#f6b6c6', 'E 65 29 5 16 7'],
+    ['#f4eadd', 'M 50 42 C 70 42 80 54 79 68 C 78 84 64 94 50 94 C 36 94 22 84 21 68 C 20 54 30 42 50 42 Z'], ['~#f6b6c6', 'E 30 76 5.5 4 E 70 76 5.5 4'],
+    ['K', 'E 39 63 3.8 5 E 61 63 3.8 5'], ['#ffffff', 'R 44.5 80 11 9.5 2'], ['-', 'M 50 80 L 50 89'], ['-', 'M 40 77 Q 45 83 50 77 Q 55 83 60 77'], ['#f08aa5', 'E 50 73 5 3.8']],
+  moehre: [['#58b368', 'M 48 36 C 30 32 20 20 22 8 C 36 10 48 20 50 34 Z'], ['#58b368', 'M 52 36 C 70 32 80 20 78 8 C 64 10 52 20 50 34 Z'], ['#7cc97f', 'M 50 38 C 40 26 42 10 50 3 C 58 10 60 26 50 38 Z'],
+    ['#ff9636', 'M 50 97 C 40 82 27 58 30 43 C 33 31 67 31 70 43 C 73 58 60 82 50 97 Z'], ['-', 'M 31 50 L 45 52 M 68 59 L 55 61 M 37 70 L 48 71']],
+  biene: [['#cfeaf7', 'E 37 27 12 19 -24'], ['#e2f3fb', 'E 59 25 12 19 10'], ['K', 'M 12 57 L 3 61 L 13 64 Z'], ['#ffcf3a', 'E 42 60 31 22'],
+    ['K', 'M 26 42.5 Q 18 60 26 78 L 35 81.4 Q 26 60 35 38.6 Z M 45 38 Q 37 60 45 82 L 54 80.5 Q 46 60 54 39.5 Z'], ['#ffcf3a', 'E 75 56 18 18'],
+    ['-', 'M 70 39 Q 69 27 76 23 M 82 39 Q 84 29 91 28'], ['K', 'E 76 22 3 3 E 92 28 3 3 E 72 54 3 4.4 E 85 54 3 4.4'], ['-', 'M 72 64 Q 79 71 86 63']],
+  blume: [['#58b368', 'M 50 96 C 52 84 50 72 50 60'], ['#58b368', 'M 50 88 C 38 90 26 84 22 72 C 36 70 46 76 50 88 Z'], ['#58b368', 'M 51 82 C 62 84 74 78 78 66 C 64 64 54 70 51 82 Z'],
+    ['#f36f9b', 'E 50 14 10 13 E 69.1 21.9 10 13 45 E 77 41 10 13 90 E 69.1 60.1 10 13 135 E 50 68 10 13 E 30.9 60.1 10 13 45 E 23 41 10 13 90 E 30.9 21.9 10 13 135'],
+    ['#ffcf3a', 'E 50 41 17 17'], ['K', 'E 44 38 2.4 3.4 E 56 38 2.4 3.4'], ['-', 'M 43 46 Q 50 53 57 46']],
+  hund: [['#d9a066', 'M 50 16 C 74 16 82 34 80 54 C 79 76 66 90 50 90 C 34 90 21 76 20 54 C 18 34 26 16 50 16 Z'], ['#8d5a34', 'M 31 20 C 16 14 4 30 6 52 C 7 66 20 68 24 56 C 27 44 26 32 31 20 Z'], ['#8d5a34', 'M 69 20 C 84 14 96 30 94 52 C 93 66 80 68 76 56 C 73 44 74 32 69 20 Z'],
+    ['#f27d8d', 'M 43 78 L 57 78 L 57 86 C 57 96 43 96 43 86 Z'], ['#fbeedd', 'E 50 69 20 14'], ['K', 'E 38 44 4 5.2 E 62 44 4 5.2'], ['-', 'M 50 66 L 50 74 M 39 73 Q 45 80 50 74 Q 55 80 61 73'], ['K', 'E 50 62 7.5 5.4']],
+  knochen: [['#fff6e3', 'M 29 59 C 20 66 8 62 9 72 C 1 74 1 88 12 89 C 12 99 27 99 28 91 C 38 92 34 80 41 71 L 71 41 C 80 34 92 38 91 28 C 99 26 99 12 88 11 C 88 1 73 1 72 9 C 62 8 66 20 59 29 Z']],
+  rakete: [['#ff9636', 'M 38 76 Q 38 90 50 99 Q 62 90 62 76 Z'], ['#ffdf6b', 'M 44 76 Q 44 85 50 90 Q 56 85 56 76 Z'], ['#e5533d', 'M 32 46 C 20 52 14 64 16 80 L 35 70 Z'], ['#e5533d', 'M 68 46 C 80 52 86 64 84 80 L 65 70 Z'],
+    ['#eef2f7', 'M 50 3 C 68 16 76 42 65 74 L 35 74 C 24 42 32 16 50 3 Z'], ['#e5533d', 'M 50 3 C 58 9 64 17 67.2 27 L 32.8 27 C 36 17 42 9 50 3 Z'], ['#6fc3e8', 'E 50 44 10 10'], ['#9aa7b5', 'R 37 70 26 8 2']],
+  planet: [['#ffd76a', ellipseArc(50, 50, 47, 15, -18, 0, 360) + 'Z' + ellipseArc(50, 50, 35, 8, -18, 360, 0) + 'Z', 1], ['#8f7be0', 'E 50 50 28 28'], ['~#b5a6f0', 'E 40 38 9 6 -30 E 60 64 7 4.5 -20'],
+    ['#ffd76a', ellipseArc(50, 50, 47, 15, -18, 0, 180) + ellipseArc(50, 50, 35, 8, -18, 180, 0, 'L') + 'Z', 1], ['#ffd76a', 'M 15 10 L 18 17 L 25 20 L 18 23 L 15 30 L 12 23 L 5 20 L 12 17 Z'], ['#ffd76a', 'M 86 74 L 88.5 80 L 94.5 82.5 L 88.5 85 L 86 91 L 83.5 85 L 77.5 82.5 L 83.5 80 Z']],
+  schiff: [['#9a6236', 'R 47 8 6 58 2'], ['#e5533d', 'M 53 5 L 74 11 L 53 18 Z'], ['#49525e', 'M 20 20 L 80 20 Q 72 38 80 56 L 20 56 Q 28 38 20 20 Z'], ['#ffffff', 'M 50 25 C 60 25 63 32 62 38 C 61.5 41.5 57 42 57 44 L 57 48 L 43 48 L 43 44 C 43 42 38.5 41.5 38 38 C 37 32 40 25 50 25 Z'], ['K', 'E 45.5 35.5 2.8 3.2 E 54.5 35.5 2.8 3.2'],
+    ['#b9763f', 'M 6 58 L 20 62 L 80 62 L 94 54 C 94 74 86 88 74 88 L 26 88 C 14 88 6 76 6 58 Z'], ['#ffcf3a', 'E 32 74 4.5 4.5 E 50 74 4.5 4.5 E 68 74 4.5 4.5'], ['#5db4dd', 'M 3 88 Q 11 80 19 88 Q 27 80 35 88 Q 43 80 51 88 Q 59 80 67 88 Q 75 80 83 88 Q 90 80 97 88 L 97 97 L 3 97 Z']],
+  truhe: [['#ffcf3a', 'E 28 42 9 9 E 72 42 9 9 E 42 35 10 10 E 59 35 10 10 E 50 43 10 10'], ['#b9763f', 'M 10 40 C 8 12 24 6 36 6 L 64 6 C 76 6 92 12 90 40 L 83 33 L 17 33 Z'], ['#a9672f', 'R 10 47 80 44 4'], ['#ffcf3a', 'R 20 47 9 44 0 R 71 47 9 44 0'], ['#ffcf3a', 'R 41 47 18 21 3'], ['K', 'E 50 55 3.2 3.2 M 48.6 56 L 51.4 56 L 52.6 63.5 L 47.4 63.5 Z']],
+  frosch: [['#7cc25e', 'E 27 30 16 16 E 73 30 16 16'], ['#7cc25e', 'M 50 31 C 78 31 95 46 94 62 C 93 80 74 89 50 89 C 26 89 7 80 6 62 C 5 46 22 31 50 31 Z'], ['#ffffff', 'E 27 28 10 10 E 73 28 10 10'], ['K', 'E 29 29 4.6 5.4 E 71 29 4.6 5.4'],
+    ['~#f6a5a5', 'E 20 63 6.5 4.5 E 80 63 6.5 4.5'], ['K', 'E 45 50 1.8 1.8 E 55 50 1.8 1.8'], ['-', 'M 24 64 Q 50 86 76 64']],
+  krone: [['#ffcf3a', 'M 14 72 L 7 32 L 30 50 L 50 18 L 70 50 L 93 32 L 86 72 Z'], ['#ffdf6b', 'R 12 72 76 14 4'], ['#e5533d', 'E 50 15 6 6'], ['#6fc3e8', 'E 7 29 5 5 E 93 29 5 5'], ['#e5533d', 'M 50 50 L 57 59 L 50 68 L 43 59 Z'], ['#6fc3e8', 'E 29 62 4.5 4.5 E 71 62 4.5 4.5']],
+  pinguin: [['#ff9636', 'E 37 93 12 5 E 63 93 12 5'], ['#3f5573', 'M 23 46 C 10 54 7 66 9 76 C 17 74 23 68 26 62 Z'], ['#3f5573', 'M 77 46 C 90 54 93 66 91 76 C 83 74 77 68 74 62 Z'], ['#3f5573', 'M 50 4 C 70 4 78 20 78 46 C 80 76 70 93 50 93 C 30 93 20 76 22 46 C 22 20 30 4 50 4 Z'],
+    ['#ffffff', 'M 50 30 C 44 18 30 22 31 35 C 32 42 31 46 31 54 C 29 76 38 87 50 87 C 62 87 71 76 69 54 C 69 46 68 42 69 35 C 70 22 56 18 50 30 Z'], ['K', 'E 41 33 3.4 4.4 E 59 33 3.4 4.4'], ['#ff9636', 'M 41 41 Q 50 37 59 41 L 50 52 Z']],
+  fisch: [['#3fa9c9', 'M 46 28 C 52 14 64 14 70 18 C 66 24 64 30 64 36 Z'], ['#3fa9c9', 'M 74 50 L 95 28 C 92 42 92 58 95 72 Z'], ['#5cc4dd', 'M 5 51 C 16 28 50 20 79 50 C 50 82 16 76 5 51 Z'], ['-', 'M 33 33 Q 43 51 33 70'], ['#3fa9c9', 'M 46 52 C 54 46 62 50 64 58 C 56 62 48 60 46 52 Z'], ['#ffffff', 'E 21 45 6 6'], ['K', 'E 20 45.5 2.8 3.2'], ['-', 'M 9 58 Q 15 60 18 56']],
+  auto: [['#e5533d', 'M 6 72 L 6 56 C 6 49 12 47 24 45 L 34 26 C 36 22 39 21 43 21 L 64 21 C 69 21 72 23 74 27 L 82 45 C 92 47 95 51 95 58 L 95 72 Z'], ['#bfe6f5', 'M 32 45 L 41 29 L 52 29 L 52 45 Z'], ['#bfe6f5', 'M 58 45 L 58 29 L 66 29 L 73 45 Z'], ['-', 'M 55 50 L 55 70 M 60 54 L 67 54'], ['#ffdf6b', 'E 90 56 4.5 4.5'],
+    ['#55606b', 'E 26 74 13 13 E 74 74 13 13'], ['#e6ebf0', 'E 26 74 5.5 5.5 E 74 74 5.5 5.5']],
+  haus: [['#9a6236', 'R 68 12 11 26 1'], ['#ffe9c2', 'M 18 46 L 82 46 L 82 92 L 18 92 Z'], ['#e5533d', 'M 50 8 L 95 49 L 5 49 Z'], ['#9a6236', 'R 54 62 17 30 2'], ['K', 'E 66 78 1.8 1.8'], ['#bfe6f5', 'R 27 60 18 17 1'], ['-', 'M 36 60 L 36 77 M 27 68.5 L 45 68.5'], ['#bfe6f5', 'E 50 34 7 7']]
+};
+const ICONPATHS = {};
+for (const k in ICONS) ICONPATHS[k] = ICONS[k].map(([f, d, raw]) => {
+  const bare = f[0] === '~', c = bare ? f.slice(1) : f;
+  return { fill: c === 'K' ? INK : c === '-' ? null : c, line: !bare && c !== 'K', ink: c === 'K', bare, d: raw ? d : glyph(d) };
+});
+const THEMES = {                                         // Start- und Zielbild; Texte stehen in TEXT
+  maus: { from: 'maus', to: 'kaese' }, hase: { from: 'hase', to: 'moehre' }, biene: { from: 'biene', to: 'blume' },
+  hund: { from: 'hund', to: 'knochen' }, rakete: { from: 'rakete', to: 'planet' }, pirat: { from: 'schiff', to: 'truhe' },
+  frosch: { from: 'frosch', to: 'krone' }, pinguin: { from: 'pinguin', to: 'fisch' }, auto: { from: 'auto', to: 'haus' }
+};
+
+/* ---------- Sprachen ----------
+   say = Aufgabe auf dem Blatt. Sie beginnt mit einem Verb, damit "Mia, hilf der Maus …" funktioniert.
+   Neue Sprache: Block kopieren, übersetzen, im Auswahlfeld #lang eintragen. \u00a0 = geschütztes Leerzeichen. */
+const TEXT = {
+  de: {
+    title: 'Labyrinth-Werkstatt', h1: 'Labyrinth-\nWerkstatt', settings: 'Einstellungen',
+    age: 'Alter', ageHint: 'Ein Richtwert. Er stellt die Schwierigkeit unten passend ein.',
+    amount: 'Blätter und Schwierigkeit', count: 'Anzahl Blätter', countNum: 'Anzahl Blätter als Zahl', first: 'Erstes Blatt', last: 'Letztes Blatt',
+    stairHint: 'Zieh an einer Säule, um ein einzelnes Blatt leichter oder schwerer zu machen.', even: 'Ausgleichen',
+    shapesTitle: 'Formen', shapeMin: L => `ab Stufe ${L}`, shapeLate: 'Auf leichten Blättern kommen nur Formen vor, die man dort schon erkennt.',
+    shapeHard: 'Diese Form braucht viele Felder. Leichte Blätter werden dadurch etwas schwerer als eingestellt.',
+    picsTitle: 'Bilder', coloured: 'Farbig', outline: 'Zum Ausmalen', name: 'Name des Kindes', nameHint: 'steht dann in der Aufgabe',
+    sol: 'Lösungen anhängen', solHint: 'Extrablätter am Ende, vier Lösungen pro Blatt.',
+    dl: 'PDF herunterladen', busy: 'PDF wird erstellt …', failed: 'Hat nicht geklappt. Noch einmal versuchen',
+    sum: (n, x) => `${n} ${n === 1 ? 'Blatt' : 'Blätter'} DIN A4` + (x ? ` und ${x} ${x === 1 ? 'Lösungsblatt' : 'Lösungsblätter'}` : ''),
+    preview: 'Vorschau', rerollAll: 'Alle neu würfeln', reroll: 'Neu würfeln',
+    copy: 'Link kopieren', copied: 'Link kopiert. Wer ihn öffnet, bekommt genau diese Blätter.', copyBy: 'Hier ist der Link zum Kopieren:',
+    copiedFile: 'Link kopiert. Er führt aber zu einer Datei auf deinem Rechner. Andere können ihn erst öffnen, wenn diese Seite im Internet steht.',
+    bigView: 'Blatt in groß', tip: 'Tipp auf ein Blatt, um es groß zu sehen und darauf zu malen.', zoomHint: 'Zoomen: zwei Finger oder Mausrad', undo: 'Letzten Strich zurücknehmen', wipe: 'Alles wegwischen', rub: 'Radierer', pens: ['Rot', 'Orange', 'Gelb', 'Hellgrün', 'Grün', 'Türkis', 'Blau', 'Lila', 'Pink', 'Rosa', 'Braun', 'Grau', 'Schwarz'], prev: 'Vorheriges Blatt', next: 'Nächstes Blatt', showSol: 'Lösung zeigen', one: 'Nur dieses Blatt als PDF', close: 'Schließen',
+    easier: 'Leichter', harder: 'Schwerer', zoom: 'vergrößern', sheet: 'Blatt', level: 'Stufe', done: 'Geschafft!', solutions: 'Lösungen', range: (a, b) => `Lösungen zu Blatt ${a} bis ${b}`,
+    pdfTitle: n => n ? 'Labyrinthe für ' + n : 'Labyrinthe', file: ['labyrinthe', 'blatt', 'blaetter'],
+    shapes: { rechteck: 'Rechteck', kreis: 'Kreis', wabe: 'Wabe', herz: 'Herz', burg: 'Burg', tanne: 'Tanne', katze: 'Katze' },
+    themes: { maus: 'Maus und Käse', hase: 'Hase und Möhre', biene: 'Biene und Blume', hund: 'Hund und Knochen', rakete: 'Rakete und Planet', pirat: 'Piratenschiff und Schatz', frosch: 'Frosch und Krone', pinguin: 'Pinguin und Fisch', auto: 'Auto und Haus' },
+    say: { maus: 'Hilf der Maus, den Käse zu finden!', hase: 'Bring den Hasen zur Möhre!', biene: 'Zeig der Biene den Weg zur Blume!', hund: 'Hilf dem Hund, seinen Knochen zu finden!', rakete: 'Flieg mit der Rakete zum Planeten!', pirat: 'Segle mit dem Piratenschiff zum Schatz!', frosch: 'Hilf dem Frosch, seine Krone zu finden!', pinguin: 'Führ den Pinguin zum Fisch!', auto: 'Fahr mit dem Auto nach Hause!' }
+  },
+  en: {
+    title: 'Maze Workshop', h1: 'Maze\nWorkshop', settings: 'Settings',
+    age: 'Age', ageHint: 'A rough guide. It sets the difficulty below to match.',
+    amount: 'Sheets and difficulty', count: 'Sheets', countNum: 'Number of sheets', first: 'First sheet', last: 'Last sheet',
+    stairHint: 'Drag a bar to make a single sheet easier or harder.', even: 'Even out',
+    shapesTitle: 'Shapes', shapeMin: L => `level ${L}+`, shapeLate: 'Easy sheets only use shapes you can already recognise at that size.',
+    shapeHard: 'This shape needs many cells, so easy sheets turn out a little harder than set.',
+    picsTitle: 'Pictures', coloured: 'In colour', outline: 'To colour in', name: 'Child’s name', nameHint: 'appears in the task',
+    sol: 'Add solutions', solHint: 'Extra sheets at the end, four solutions per sheet.',
+    dl: 'Download PDF', busy: 'Creating PDF …', failed: 'That didn’t work. Try again',
+    sum: (n, x) => `${n} A4 ${n === 1 ? 'sheet' : 'sheets'}` + (x ? ` and ${x} solution ${x === 1 ? 'sheet' : 'sheets'}` : ''),
+    preview: 'Preview', rerollAll: 'New mazes', reroll: 'New maze',
+    copy: 'Copy link', copied: 'Link copied. Anyone who opens it gets exactly these sheets.', copyBy: 'Here is the link to copy:',
+    copiedFile: 'Link copied, but it points to a file on your computer. Others can only open it once this page is on the web.',
+    bigView: 'Large view', tip: 'Tap a sheet to see it large and draw on it.', zoomHint: 'Zoom: two fingers or mouse wheel', undo: 'Undo last stroke', wipe: 'Wipe everything', rub: 'Eraser', pens: ['Red', 'Orange', 'Yellow', 'Light green', 'Green', 'Turquoise', 'Blue', 'Purple', 'Pink', 'Light pink', 'Brown', 'Grey', 'Black'], prev: 'Previous sheet', next: 'Next sheet', showSol: 'Show solution', one: 'Only this sheet as PDF', close: 'Close',
+    easier: 'Easier', harder: 'Harder', zoom: 'enlarge', sheet: 'Sheet', level: 'Level', done: 'I did it!', solutions: 'Solutions', range: (a, b) => `Solutions for sheets ${a} to ${b}`,
+    pdfTitle: n => n ? 'Mazes for ' + n : 'Mazes', file: ['mazes', 'sheet', 'sheets'],
+    shapes: { rechteck: 'Rectangle', kreis: 'Circle', wabe: 'Hexagon', herz: 'Heart', burg: 'Castle', tanne: 'Fir tree', katze: 'Cat' },
+    themes: { maus: 'Mouse and cheese', hase: 'Rabbit and carrot', biene: 'Bee and flower', hund: 'Dog and bone', rakete: 'Rocket and planet', pirat: 'Pirate ship and treasure', frosch: 'Frog and crown', pinguin: 'Penguin and fish', auto: 'Car and house' },
+    say: { maus: 'Help the mouse find the cheese!', hase: 'Take the rabbit to the carrot!', biene: 'Show the bee the way to the flower!', hund: 'Help the dog find its bone!', rakete: 'Fly the rocket to the planet!', pirat: 'Sail the pirate ship to the treasure!', frosch: 'Help the frog find its crown!', pinguin: 'Lead the penguin to the fish!', auto: 'Drive the car home!' }
+  },
+  fr: {
+    title: 'L’Atelier des labyrinthes', h1: 'L’Atelier des\nlabyrinthes', settings: 'Réglages',
+    age: 'Âge', ageHint: 'À titre indicatif. La difficulté ci-dessous s’adapte à l’âge choisi.',
+    amount: 'Feuilles et difficulté', count: 'Feuilles', countNum: 'Nombre de feuilles', first: 'Première', last: 'Dernière',
+    stairHint: 'Faites glisser une barre pour rendre une feuille plus facile ou plus difficile.', even: 'Égaliser',
+    shapesTitle: 'Formes', shapeMin: L => `niveau ${L}+`, shapeLate: 'Les feuilles faciles n’utilisent que les formes déjà reconnaissables à cette taille.',
+    shapeHard: 'Cette forme demande beaucoup de cases. Les feuilles faciles seront donc un peu plus difficiles que prévu.',
+    picsTitle: 'Images', coloured: 'En couleur', outline: 'À colorier', name: 'Prénom de l’enfant', nameHint: 'apparaît dans la consigne',
+    sol: 'Ajouter les solutions', solHint: 'Feuilles en plus à la fin, quatre solutions par feuille.',
+    dl: 'Télécharger le PDF', busy: 'Création du PDF…', failed: 'Échec. Réessayer',
+    sum: (n, x) => `${n} ${n === 1 ? 'feuille' : 'feuilles'} A4` + (x ? ` et ${x} ${x === 1 ? 'feuille' : 'feuilles'} de solutions` : ''),
+    preview: 'Aperçu', rerollAll: 'Nouveaux labyrinthes', reroll: 'Nouveau labyrinthe',
+    copy: 'Copier le lien', copied: 'Lien copié. Toute personne qui l’ouvre obtient exactement ces feuilles.', copyBy: 'Voici le lien à copier\u00a0:',
+    copiedFile: 'Lien copié, mais il mène à un fichier sur votre ordinateur. Les autres ne pourront l’ouvrir qu’une fois cette page mise en ligne.',
+    bigView: 'Feuille en grand', tip: 'Touchez une feuille pour l’agrandir et dessiner dessus.', zoomHint: 'Zoom\u00a0: deux doigts ou molette', undo: 'Annuler le dernier trait', wipe: 'Tout effacer', rub: 'Gomme', pens: ['Rouge', 'Orange', 'Jaune', 'Vert clair', 'Vert', 'Turquoise', 'Bleu', 'Violet', 'Rose vif', 'Rose', 'Marron', 'Gris', 'Noir'], prev: 'Feuille précédente', next: 'Feuille suivante', showSol: 'Afficher la solution', one: 'Cette feuille seule en PDF', close: 'Fermer',
+    easier: 'Plus facile', harder: 'Plus difficile', zoom: 'agrandir', sheet: 'Feuille', level: 'Niveau', done: 'Réussi\u00a0!', solutions: 'Solutions', range: (a, b) => `Solutions des feuilles ${a} à ${b}`,
+    pdfTitle: n => n ? 'Labyrinthes pour ' + n : 'Labyrinthes', file: ['labyrinthes', 'feuille', 'feuilles'],
+    shapes: { rechteck: 'Rectangle', kreis: 'Cercle', wabe: 'Hexagone', herz: 'Cœur', burg: 'Château', tanne: 'Sapin', katze: 'Chat' },
+    themes: { maus: 'Souris et fromage', hase: 'Lapin et carotte', biene: 'Abeille et fleur', hund: 'Chien et os', rakete: 'Fusée et planète', pirat: 'Bateau pirate et trésor', frosch: 'Grenouille et couronne', pinguin: 'Pingouin et poisson', auto: 'Voiture et maison' },
+    say: { maus: 'Aide la souris à trouver le fromage\u00a0!', hase: 'Conduis le lapin jusqu’à la carotte\u00a0!', biene: 'Montre à l’abeille le chemin vers la fleur\u00a0!', hund: 'Aide le chien à retrouver son os\u00a0!', rakete: 'Pilote la fusée jusqu’à la planète\u00a0!', pirat: 'Mène le bateau pirate jusqu’au trésor\u00a0!', frosch: 'Aide la grenouille à retrouver sa couronne\u00a0!', pinguin: 'Guide le pingouin jusqu’au poisson\u00a0!', auto: 'Ramène la voiture à la maison\u00a0!' }
+  }
+};
+function iconOps(key, cx, cy, size, color) {
+  const s = size / 100;
+  return { g: [s, cx - size / 2, cy - size / 2], ops: ICONPATHS[key].filter(p => color || !p.bare).map(p => ({
+    d: p.d, fill: p.fill && (color || p.ink ? p.fill : '#ffffff'), stroke: p.line ? INK : null, w: 3.2 })) };
+}
+
+/* ---------- Schrift: Helvetica Bold, Breiten in 1/1000 ---------- */
+const HB = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
+const CP = { '€': 128, '‚': 130, '„': 132, '…': 133, 'Š': 138, 'Œ': 140, 'Ž': 142, '‘': 145, '’': 146, '“': 147, '”': 148, '–': 150, '—': 151, 'š': 154, 'œ': 156, 'ž': 158, 'Ÿ': 159 };
+function winAnsi(text) {                                 // Zeichencodes oder null, wenn ein Zeichen fehlt
+  const out = [];
+  for (const ch of text) { const c = ch.codePointAt(0); if (CP[ch]) out.push(CP[ch]); else if (c === 160) out.push(32); else if ((c >= 32 && c < 127) || (c >= 160 && c < 256)) out.push(c); else return null; }
+  return out;
+}
+const WIDE = { '·': 278, '\u00a0': 278, 'ß': 611, '‘': 278, '’': 278, '“': 500, '”': 500, '„': 500, '–': 556, '—': 1000, '…': 1000, 'œ': 944, 'Œ': 1000, 'æ': 889, 'Æ': 1000, 'ø': 611, 'Ø': 778 };
+function textWidth(text, size) {
+  let w = 0;
+  for (const ch of text) { const b = ch.normalize('NFD').charCodeAt(0); w += WIDE[ch] || (b >= 32 && b < 127 ? HB[b - 32] : 600); }
+  return w * size / 1000;
+}
+
+/* ---------- Ein Blatt ---------- */
+function starPath(cx, cy, r) {
+  let d = ''; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.48 : r; d += (i ? 'L' : 'M') + n2(cx + q * Math.cos(a)) + ' ' + n2(cy + q * Math.sin(a)); }
+  return d + 'Z';
+}
+function mazeOps(maze, theme, color, solution) {
+  const T = THEMES[theme], ops = [];
+  if (solution) ops.push({ d: maze.line, stroke: '#e5383b', w: clamp(maze.corridor * 0.16, 0.7, 2.4) });
+  ops.push({ d: maze.walls, stroke: INK, w: maze.wall });
+  for (const g of maze.gates) {                          // kleine Pfeile: hinein und hinaus
+    const a = g.out ? 0.7 : 4, b = g.out ? 4 : 0.7, px = -g.dy, py = g.dx, q = (t, s) => n2(g.x + g.dx * t + px * s) + ' ' + n2(g.y + g.dy * t + py * s);
+    if (!solution) ops.push({ d: `M${q(a, 1.5)}L${q(b, 0)}L${q(a, -1.5)}Z`, fill: INK });
+  }
+  ops.push(iconOps(T.from, maze.from.x, maze.from.y, maze.from.size, color), iconOps(T.to, maze.to.x, maze.to.y, maze.to.size, color));
+  return { g: [1, maze.ox, maze.oy], ops };
+}
+function sheetOps(page, maze, opt) {
+  const grey = '#6d7780', T = TEXT[opt.lang]; let say = T.say[page.theme];
+  if (opt.name) say = opt.name + ', ' + say[0].toLowerCase() + say.slice(1);
+  const size = Math.min(6.6, 6.6 * AREA.w / textWidth(say, 6.6));
+  return [
+    { text: say, x: A4.w / 2, y: 17.5, size, anchor: 'middle', fill: INK },
+    mazeOps(maze, page.theme, opt.color, opt.solution),
+    { text: `${T.sheet} ${page.no} · ${T.level} ${Math.round(page.level)}`, x: 12, y: 286, size: 3.6, anchor: 'start', fill: grey },
+    { text: T.done, x: 188, y: 286, size: 3.6, anchor: 'end', fill: grey },
+    { d: starPath(193.5, 284.6, 4.4), stroke: grey, w: 0.5 }
+  ];
+}
+const PERSOL = 4;
+function solutionOps(items, opt) {                       // vier verkleinerte Lösungen pro Blatt
+  const T = TEXT[opt.lang], ops = [{ text: T.solutions, x: A4.w / 2, y: 17.5, size: 6.6, anchor: 'middle', fill: INK }], k = 0.45;
+  items.forEach(({ page, maze }, i) => {
+    const x = i % 2 ? 107.5 : 8, y = i < 2 ? 21 : 153;
+    ops.push({ text: T.sheet + ' ' + page.no, x: x + 47.25, y: y + 6, size: 4, anchor: 'middle', fill: '#6d7780' }, { g: [k, x, y], ops: [mazeOps(maze, page.theme, opt.color, true)] });
+  });
+  return ops;
+}
+
+/* ---------- Ausgabe als SVG ---------- */
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function toSVG(ops) {
+  return ops.map(o => {
+    if (o.ops) return `<g transform="translate(${n2(o.g[1])} ${n2(o.g[2])}) scale(${o.g[0]})">${toSVG(o.ops)}</g>`;
+    if (o.text !== undefined) return `<text x="${n2(o.x)}" y="${n2(o.y)}" font-size="${n2(o.size)}" text-anchor="${o.anchor}" fill="${o.fill}"${winAnsi(o.text) ? ` textLength="${n2(textWidth(o.text, o.size))}"` : ''}>${esc(o.text)}</text>`;
+    return `<path d="${o.d}" fill="${o.fill || 'none'}"${o.stroke ? ` stroke="${o.stroke}" stroke-width="${n2(o.w)}"` : ''}/>`;
+  }).join('');
+}
+const svgDoc = (ops, label) => `<svg viewBox="0 0 ${A4.w} ${A4.h}" role="img" aria-label="${esc(label)}" stroke-linecap="round" stroke-linejoin="round" font-family="Helvetica, Arial, 'Liberation Sans', sans-serif" font-weight="700">${toSVG(ops)}</svg>`;
+
+/* ---------- Ausgabe als PDF ---------- */
+const rgb = h => [1, 3, 5].map(i => n3(parseInt(h.slice(i, i + 2), 16) / 255)).join(' ');
+const n3 = v => (Math.round(v * 1000) / 1000).toString();
+const bytes = s => { const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; return u; };
+function pdfPath(d) {
+  let o = '', a = [], c = '';
+  const flush = () => { if (c === 'Z') o += 'h\n'; else if (c) o += a.join(' ') + (c === 'M' ? ' m\n' : c === 'L' ? ' l\n' : ' c\n'); a = []; };
+  for (const t of d.match(/[MLCZ]|-?\d*\.?\d+(?:e-?\d+)?/g) || []) if (/[MLCZ]/.test(t)) { flush(); c = t; } else a.push(t);
+  flush(); return o;
+}
+function toPDF(ops, images) {
+  return ops.map(o => {
+    if (o.ops) return `q ${n3(o.g[0])} 0 0 ${n3(o.g[0])} ${n2(o.g[1])} ${n2(o.g[2])} cm\n${toPDF(o.ops, images)}Q\n`;
+    if (o.text !== undefined) {
+      const code = winAnsi(o.text);
+      if (!code) {                                       // Zeichen, die Helvetica nicht kennt (ş, ł, ć …): als Bild einsetzen
+        const im = images(o.text, o.fill), h = o.size * 1.5, w = h * im.w / im.h;
+        return `q ${n3(w)} 0 0 ${n3(-h)} ${n3(o.x - (o.anchor === 'middle' ? w / 2 : o.anchor === 'end' ? w : 0))} ${n3(o.y + o.size * 0.4)} cm /${im.id} Do Q\n`;
+      }
+      const x = o.x - textWidth(o.text, o.size) * (o.anchor === 'middle' ? 0.5 : o.anchor === 'end' ? 1 : 0);
+      return `BT ${rgb(o.fill)} rg /F1 ${n3(o.size)} Tf 1 0 0 -1 ${n3(x)} ${n3(o.y)} Tm <${code.map(c => c.toString(16).padStart(2, '0')).join('')}> Tj ET\n`;
+    }
+    return (o.fill ? rgb(o.fill) + ' rg ' : '') + (o.stroke ? rgb(o.stroke) + ' RG ' + n2(o.w) + ' w ' : '') + '\n' + pdfPath(o.d) + (o.fill ? (o.stroke ? 'B\n' : 'f\n') : 'S\n');
+  }).join('');
+}
+async function deflate(u8) {
+  if (typeof CompressionStream === 'undefined') return null;
+  try { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer()); } catch (e) { return null; }
+}
+/* textImage(text, farbe) liefert {w,h,jpeg:Uint8Array}; wird nur für fremde Zeichen gebraucht */
+async function buildPDF(sheets, title, textImage) {
+  const objs = [], add = body => objs.push(body);        // Objektnummer = Position
+  const images = new Map(), useImage = (text, fill) => { if (!images.has(text)) images.set(text, { id: 'I' + (images.size + 1), ...textImage(text, fill) }); return images.get(text); };
+  const contents = sheets.map(ops => bytes(`${n3(72 / 25.4 * 1000) / 1000} 0 0 ${-n3(72 / 25.4 * 1000) / 1000} 0 841.89 cm 1 J 1 j\n` + toPDF(ops, useImage)));
+  const hexTitle = 'FEFF' + [...title].flatMap(c => c.length > 1 ? [c.charCodeAt(0), c.charCodeAt(1)] : [c.charCodeAt(0)]).map(c => c.toString(16).padStart(4, '0')).join('');
+  add('<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /PrintScaling /None /DisplayDocTitle true >> >>'); add(null);
+  add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  add(`<< /Title <${hexTitle}> /Producer (Labyrinth-Werkstatt) >>`);
+  const stream = (dict, data) => [bytes(`<< ${dict}/Length ${data.length} >>\nstream\n`), data, bytes('\nendstream')];
+  let xo = '';
+  for (const im of images.values()) { add(stream(`/Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode `, im.jpeg)); xo += `/${im.id} ${objs.length} 0 R `; }
+  const kids = [];
+  for (const raw of contents) {
+    const z = await deflate(raw); add(z ? stream('/Filter /FlateDecode ', z) : stream('', raw));
+    add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R >> ${xo ? `/XObject << ${xo}>> ` : ''}>> /Contents ${objs.length} 0 R >>`);
+    kids.push(objs.length + ' 0 R');
+  }
+  objs[1] = `<< /Type /Pages /Count ${kids.length} /Kids [${kids.join(' ')}] >>`;
+  const parts = []; let len = 0; const push = u => { if (typeof u === 'string') u = bytes(u); parts.push(u); len += u.length; };
+  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'); const off = [];
+  objs.forEach((b, i) => { off.push(len); push(`${i + 1} 0 obj\n`); if (Array.isArray(b)) b.forEach(push); else push(b); push('\nendobj\n'); });
+  const xref = len;
+  push(`xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + off.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R /Info 4 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  const all = new Uint8Array(len); let p = 0; for (const u of parts) { all.set(u, p); p += u.length; }
+  return all;
+}
+</script>
+<script>
+'use strict';
+/* =====================================================================
+   OBERFLÄCHE
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const AGES = { '3–4': [2, 5], '5–6': [4, 7], '7–8': [5, 8], '9–10': [6, 9], '11+': [7, 10] };
+const KEY = 'labyrinth-werkstatt', MAXPAGES = 100;
+const DICE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4.5"/><g fill="currentColor" stroke="none"><circle cx="8.2" cy="8.2" r="1.7"/><circle cx="15.8" cy="8.2" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="8.2" cy="15.8" r="1.7"/><circle cx="15.8" cy="15.8" r="1.7"/></g></svg>';
+const num = v => v.toLocaleString(lang, { maximumFractionDigits: 1 });
+const newSeed = () => Math.random().toString(36).slice(2, 9);
+
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ohne Speicher geht es auch */ } } };
+
+/* ---------- Einstellungen ---------- */
+const state = { count: 10, from: 4, to: 7, over: {}, rolls: {}, shapes: Object.keys(SHAPES), themes: Object.keys(THEMES), color: 'bunt', name: '', sol: false, seed: newSeed() };
+const cleanName = v => v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/[\ud800-\udfff]/gu, '').slice(0, 30).replace(/[\ud800-\udbff]$/, '');
+function adopt(s) {                                      // aus Speicher oder Link übernehmen, aber nur brauchbare Werte
+  const lv = v => Number.isFinite(v) ? Math.round(clamp(v, 1, MAXLEVEL) * 2) / 2 : 0, per = (o, f) => { const r = {}; for (const i in o || {}) if (/^\d{1,2}$/.test(i) && f(o[i])) r[i] = f(o[i]); return r; };
+  if (Number.isFinite(s.count)) state.count = clamp(Math.round(s.count), 1, MAXPAGES);
+  const a = lv(s.from) || state.from, b = lv(s.to) || state.to; state.from = Math.min(a, b); state.to = Math.max(a, b);
+  state.over = per(s.over, lv); state.rolls = per(s.rolls, v => Number.isFinite(v) ? clamp(Math.round(v), 0, 1e6) : 0);
+  for (const [k, all] of [['shapes', SHAPES], ['themes', THEMES]]) { const l = Array.isArray(s[k]) ? Object.keys(all).filter(q => s[k].includes(q)) : []; if (l.length) state[k] = l; }
+  if (s.color === 'bunt' || s.color === 'malen') state.color = s.color;
+  if (typeof s.name === 'string') state.name = cleanName(s.name);
+  if (typeof s.seed === 'string' && /^[\w-]{1,40}$/.test(s.seed)) state.seed = s.seed;
+  if (typeof s.sol === 'boolean') state.sol = s.sol;
+}
+
+/* ---------- Link ----------
+   Alles, was das PDF bestimmt, steht in der Adresse. Der Startwert seed legt die Labyrinthe fest.
+   Achtung: Wer makeMaze, die Gitter, cellsFor/effortFor oder pageAt ändert, verändert auch die Blätter hinter schon verschickten Links. */
+function linkQuery() {
+  const enc = v => encodeURIComponent(v).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16)), per = o => Object.keys(o).filter(i => i < state.count).map(i => `${+i + 1}:${o[i]}`).join(',');
+  const q = { lang, pages: state.count, from: state.from, to: state.to, levels: per(state.over), shapes: state.shapes.join(','), pictures: state.themes.join(','), style: state.color === 'bunt' ? 'color' : 'outline', name: enc(state.name.trim()), solutions: +state.sol, rerolls: per(state.rolls), seed: state.seed };
+  return '?' + Object.keys(q).filter(k => q[k] !== '').map(k => k + '=' + q[k]).join('&');
+}
+function readLink(search) {
+  const q = new URLSearchParams(search), n = k => q.has(k) ? parseFloat(q.get(k)) : undefined, list = k => q.has(k) ? q.get(k).split(',') : undefined;
+  const per = k => Object.fromEntries((list(k) || []).map(v => v.split(':')).map(([i, v]) => [i - 1, parseFloat(v)]));
+  return { count: n('pages'), from: n('from'), to: n('to'), over: per('levels'), rolls: per('rerolls'), shapes: list('shapes'), themes: list('pictures'),
+    color: { color: 'bunt', outline: 'malen' }[q.get('style')], name: q.get('name') ?? undefined, sol: q.has('solutions') ? q.get('solutions') === '1' : undefined, seed: q.get('seed') ?? undefined };
+}
+const link = () => location.href.split(/[?#]/)[0] + linkQuery();
+let linkTimer = 0, linkTime = 0;
+function showLink() {                                    // Adresszeile nachführen, höchstens alle 400 ms (Browser begrenzen das)
+  clearTimeout(linkTimer);
+  const wait = linkTime + 400 - performance.now(); if (linkTime && wait > 0) { linkTimer = setTimeout(showLink, wait); return; }
+  linkTime = performance.now(); try { history.replaceState(null, '', linkQuery()); } catch (e) { /* dann bleibt nur der Knopf */ }
+}
+
+/* ---------- Sprache: Link vor eigener Wahl vor Browser, sonst Englisch ---------- */
+const known = l => l && Object.hasOwn(TEXT, l) ? l : null, urlParams = new URLSearchParams(location.search);
+let lang = known(urlParams.get('lang')) || known(store.get(KEY + '-sprache')) || (navigator.languages || [navigator.language]).map(l => known(l.toLowerCase().split('-')[0])).find(Boolean) || 'en';
+let T = TEXT[lang];
+
+const LINKKEYS = ['pages', 'from', 'to', 'levels', 'shapes', 'pictures', 'style', 'name', 'solutions', 'rerolls', 'seed'];
+const fromLink = LINKKEYS.some(k => urlParams.has(k));
+if (fromLink) adopt(readLink(location.search));
+else try { adopt(JSON.parse(store.get(KEY)) || {}); } catch (e) { /* unlesbar: Vorgaben behalten */ }
+const save = () => store.set(KEY, JSON.stringify(state));
+
+/* ---------- Was steht auf Blatt i? ---------- */
+const level = i => state.over[i] ?? Math.round((state.count < 2 ? state.from : state.from + (state.to - state.from) * i / (state.count - 1)) * 10) / 10;
+function pageAt(i) {
+  const L = level(i), list = state.shapes; let shape = null;
+  for (let k = 0; k < list.length && !shape; k++) { const s = list[(i + k) % list.length]; if (SHAPES[s].min <= L) shape = s; }
+  return { i, no: i + 1, level: L, shape: shape || list[i % list.length], theme: state.themes[i % state.themes.length], seed: `${state.seed}/${i}/${state.rolls[i] || 0}` };
+}
+const pages = () => Array.from({ length: state.count }, (_, i) => pageAt(i));
+const mazes = new Map();
+function mazeOf(p) {
+  const k = `${p.shape}|${p.level}|${p.seed}`; let m = mazes.get(k);
+  if (!m) { if (mazes.size > 400) mazes.clear(); m = makeMaze(p.shape, p.level, p.seed); mazes.set(k, m); }
+  return m;
+}
+const opts = solution => ({ color: state.color === 'bunt', name: state.name.trim(), solution, lang });
+const look = () => `${lang}|${state.color}|${state.name.trim()}`;
+const describe = p => `${T.sheet} ${p.no}, ${T.shapes[p.shape]}, ${T.themes[p.theme]}, ${T.level} ${num(p.level)}`;
+
+/* ---------- Vorschau ---------- */
+const grid = $('grid'), cards = [], solCards = []; let run = 0, jobs = [];
+function makeCard(i) {
+  const el = document.createElement('article'); el.className = 'card';
+  const no = `${T.sheet} ${i + 1}`, ib = (attr, name, body) => `<button type="button" class="ib" ${attr} aria-label="${name}: ${no}" title="${name}">${body}</button>`;
+  el.innerHTML = `<button type="button" class="sheet"></button><div class="tools"><b>${no}</b><span class="lvl"></span>${ib('data-d="-1"', T.easier, '−')}${ib('data-d="1"', T.harder, '+')}${ib('data-roll', T.reroll, DICE)}</div>`;
+  const c = { el, sheet: el.querySelector('.sheet'), lvl: el.querySelector('.lvl'), key: '' };
+  c.sheet.onclick = () => openBig(i);
+  [c.less, c.more] = el.querySelectorAll('[data-d]');
+  for (const b of [c.less, c.more]) b.onclick = () => { const d = +b.dataset.d, L = level(i); setLevel(i, d > 0 ? Math.floor(L + 1.001) : Math.ceil(L - 1.001)); };
+  el.querySelector('[data-roll]').onclick = () => rollPage(i);
+  return c;
+}
+function setLevel(i, L) { state.over[i] = clamp(L, 1, MAXLEVEL); update(); }
+function rollPage(i) { state.rolls[i] = (state.rolls[i] || 0) + 1; update(); }
+
+function update() { save(); showLink(); $('note').textContent = ''; drawPanel(); drawCards(); }
+function drawCards() {
+  const list = pages(), id = ++run;
+  while (cards.length < list.length) { const c = makeCard(cards.length); cards.push(c); grid.insertBefore(c.el, solCards[0] ? solCards[0].el : null); }
+  while (cards.length > list.length) cards.pop().el.remove();
+  const nSol = state.sol ? Math.ceil(list.length / PERSOL) : 0;
+  while (solCards.length < nSol) { const el = document.createElement('article'); el.className = 'card sol'; el.innerHTML = `<div class="sheet"></div><div class="tools"><b>${T.solutions} ${solCards.length + 1}</b></div>`; grid.append(el); solCards.push({ el, sheet: el.firstChild, key: '' }); }
+  while (solCards.length > nSol) solCards.pop().el.remove();
+  list.forEach((p, i) => { const c = cards[i]; c.lvl.textContent = `${T.level} ${num(p.level)}`; c.less.disabled = p.level <= 1; c.more.disabled = p.level >= MAXLEVEL; });
+  // in kleinen Happen zeichnen, damit Regler und Säulen flüssig bleiben
+  jobs = [];
+  list.forEach((p, i) => { const key = [p.shape, p.level, p.seed, p.theme, look()].join('|'); if (cards[i].key !== key) jobs.push(() => { cards[i].sheet.innerHTML = svgDoc(sheetOps(p, mazeOf(p), opts(false)), `${describe(p)}, ${T.zoom}`); cards[i].key = key; }); });
+  solCards.forEach((c, k) => {
+    const part = list.slice(k * PERSOL, (k + 1) * PERSOL), key = part.map(p => [p.shape, p.level, p.seed, p.theme].join('|')).join('/') + lang + state.color;
+    if (c.key !== key) jobs.push(() => { c.sheet.innerHTML = svgDoc(solutionOps(part.map(page => ({ page, maze: mazeOf(page) })), opts(true)), T.range(part[0].no, part[part.length - 1].no)); c.key = key; });
+  });
+  const work = () => {
+    if (id !== run) return;
+    const t = performance.now(); while (jobs.length && performance.now() - t < 14) jobs.shift()();
+    if (jobs.length) setTimeout(work, 0);
+  };
+  work();
+  if ($('dlg').open) drawBig();
+}
+addEventListener('beforeprint', () => { while (jobs.length) jobs.shift()(); });   // Strg+P: jedes Blatt muss fertig sein
+
+/* ---------- Bedienfeld ---------- */
+const silhouettes = {
+  rechteck: 'M5 3H29V31H5Z', kreis: 'M17 3A14 14 0 1 1 16.9 3Z', wabe: 'M17 2.5L29.5 9.7V24.3L17 31.5L4.5 24.3V9.7Z',
+  herz: 'M17 30C6 22 3 16 3 11.5C3 3.5 13 1.5 17 9C21 1.5 31 3.5 31 11.5C31 16 28 22 17 30Z',
+  burg: 'M4 30V4H8V8H10V4H14V16H15.5V13H18.5V16H20V4H24V8H26V4H30V30H20V25A3 3 0 0 0 14 25V30Z',
+  tanne: 'M17 2L25 12H21.5L28 21H23.5L31 28H19.5V32H14.5V28H3L10.5 21H6L12.5 12H9Z',
+  katze: 'M5 3L13 9H21L29 3V18C29 26 24 31 17 31S5 26 5 18Z'
+};
+const lw = v => num(Math.ceil(v));
+$('ages').innerHTML = Object.keys(AGES).map(a => `<label><input type="radio" name="age" value="${a}"><span>${a}</span></label>`).join('');
+function speak() {                                       // alle Texte in der gewählten Sprache einsetzen
+  T = TEXT[lang]; document.documentElement.lang = lang; document.title = T.title; $('lang').value = lang;
+  for (const e of document.querySelectorAll('[data-t]')) e.textContent = T[e.dataset.t];
+  for (const e of document.querySelectorAll('[data-aria]')) e.setAttribute('aria-label', T[e.dataset.aria]);
+  for (const e of document.querySelectorAll('[data-ph]')) e.placeholder = T[e.dataset.ph];
+  $('shapes').innerHTML = Object.entries(SHAPES).map(([k, s]) => `<label><input type="checkbox" value="${k}"><span><svg viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><path d="${silhouettes[k]}"/></svg>${T.shapes[k]}${s.min > 1 ? `<small>${T.shapeMin(lw(s.min))}</small>` : ''}</span></label>`).join('');
+  $('themes').innerHTML = Object.entries(THEMES).map(([k, t]) => `<label><input type="checkbox" value="${k}"><span><svg viewBox="0 0 216 100" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${toSVG([iconOps(t.from, 50, 50, 100, true), iconOps(t.to, 166, 50, 100, true)])}</svg>${esc(T.themes[k])}</span></label>`).join('');
+  PENS.forEach((c, i) => { const b = $('pens').children[i]; b.title = T.pens[i]; b.setAttribute('aria-label', T.pens[i]); });
+  for (const c of cards.splice(0).concat(solCards.splice(0))) c.el.remove();   // Karten werden gleich neu beschriftet
+}
+$('lang').onchange = e => { lang = e.target.value; store.set(KEY + '-sprache', lang); speak(); update(); };
+{ // Logo: ein echtes kleines Labyrinth aus dem eigenen Generator
+  const m = makeMaze('kreis', 1, 'logo3'); $('logo').innerHTML = `<svg viewBox="-104 -104 208 208"><circle r="100" fill="#ffc62e"/><path d="${m.walls}" fill="none" stroke="${INK}" stroke-width="13" stroke-linecap="round"/></svg>`;
+}
+const PENS = ['#eb1414', '#ff8a00', '#ffd400', '#8fd62e', '#17924a', '#17b9c2', '#1f6fe0', '#7b3fd1', '#ec2b90', '#ffa3c7', '#8c5a2b', '#8e959b', '#1d2327'];   // Reihenfolge wie TEXT.….pens
+$('pens').innerHTML = PENS.map(c => `<button type="button" class="pen" data-c="${c}" aria-pressed="false" style="--c:${c}"><i></i></button>`).join('');
+$('rollOne').insertAdjacentHTML('afterbegin', DICE);
+const stairs = $('stairs');
+function drawPanel() {
+  const own = Object.keys(state.over).some(i => i < state.count);
+  for (const r of document.getElementsByName('age')) { const [a, b] = AGES[r.value]; r.checked = !own && a === state.from && b === state.to; }
+  for (const k of ['count', 'from', 'to']) $(k).value = state[k];
+  $('oFrom').textContent = num(state.from); $('oTo').textContent = num(state.to);
+  if ($('countNum').value !== String(state.count)) $('countNum').value = state.count;
+  $('to').disabled = state.count < 2;
+  while (stairs.children.length < state.count) stairs.append(document.createElement('i'));
+  while (stairs.children.length > state.count) stairs.lastChild.remove();
+  stairs.style.gap = state.count > 40 ? '1px' : '';
+  [...stairs.children].forEach((b, i) => { b.style.height = level(i) * 10 + '%'; b.className = state.over[i] ? 'own' : ''; });
+  $('even').hidden = !own;
+  for (const [box, k] of [['shapes', 'shapes'], ['themes', 'themes']]) for (const c of $(box).querySelectorAll('input')) c.checked = state[k].includes(c.value);
+  const late = pages().some(p => p.shape !== state.shapes[p.i % state.shapes.length]), tooEasy = pages().some(p => SHAPES[p.shape].min > p.level);
+  $('shapeHint').textContent = tooEasy ? T.shapeHard : late ? T.shapeLate : '';
+  for (const r of document.getElementsByName('color')) r.checked = r.value === state.color;
+  if ($('name').value.trim() !== state.name.trim()) $('name').value = state.name;
+  $('sol').checked = state.sol;
+  $('sum').textContent = T.sum(state.count, state.sol ? Math.ceil(state.count / PERSOL) : 0);
+}
+$('ages').onchange = e => { [state.from, state.to] = AGES[e.target.value]; state.over = {}; update(); };
+$('count').oninput = $('countNum').oninput = e => {
+  const v = Math.round(+e.target.value); if (!(v >= 1)) return;   // leeres Feld beim Tippen: noch nichts ändern
+  state.count = Math.min(v, MAXPAGES); update();
+};
+$('countNum').onblur = drawPanel;
+$('form').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault(); });   // Eingabetaste soll nicht gleich herunterladen
+$('from').oninput = e => { state.from = +e.target.value; state.to = Math.max(state.to, state.from); state.over = {}; update(); };
+$('to').oninput = e => { state.to = +e.target.value; state.from = Math.min(state.from, state.to); state.over = {}; update(); };
+$('even').onclick = () => { state.over = {}; update(); };
+for (const k of ['shapes', 'themes']) $(k).onchange = e => {  // mindestens eine Auswahl bleibt immer stehen
+  const all = Object.keys(k === 'shapes' ? SHAPES : THEMES), sel = all.filter(q => q === e.target.value ? e.target.checked : state[k].includes(q));
+  if (sel.length) state[k] = sel; update();
+};
+$('colors').onchange = e => { state.color = e.target.value; update(); };
+$('name').oninput = e => { state.name = cleanName(e.target.value); update(); };
+$('sol').onchange = e => { state.sol = e.target.checked; update(); };
+$('reroll').onclick = () => { state.seed = newSeed(); state.rolls = {}; update(); };
+$('copy').onclick = async () => {
+  const url = link(); let ok = false;
+  try { await navigator.clipboard.writeText(url); ok = true; } catch (e) {   // ohne https fehlt diese Schnittstelle
+    const a = document.createElement('textarea'); a.value = url; a.style.cssText = 'position:fixed;opacity:0'; document.body.append(a); a.select();
+    try { ok = document.execCommand('copy'); } catch (e2) { /* dann zum Abschreiben anzeigen */ } a.remove(); $('copy').focus();
+  }
+  $('note').textContent = !ok ? `${T.copyBy} ${url}` : location.protocol === 'file:' ? T.copiedFile : T.copied;
+};
+{ // Säulen ziehen
+  let hold = -1;
+  const set = e => { const r = stairs.getBoundingClientRect(), L = Math.round(clamp((r.bottom - e.clientY) / r.height * 10, 1, MAXLEVEL) * 2) / 2; if (level(hold) !== L) setLevel(hold, L); };
+  stairs.onpointerdown = e => { const r = stairs.getBoundingClientRect(); hold = clamp(Math.floor((e.clientX - r.left) / r.width * state.count), 0, state.count - 1); stairs.setPointerCapture(e.pointerId); set(e); e.preventDefault(); };
+  stairs.onpointermove = e => { if (hold >= 0) set(e); };
+  stairs.onpointerup = stairs.onpointercancel = () => { hold = -1; };
+}
+
+/* ---------- Großansicht: ansehen und darauf malen ----------
+   Striche liegen in Millimetern auf dem Blatt, darum passen sie auch nach Zoomen oder Drehen des Handys.
+   Sie bleiben nur, solange die Seite offen ist. */
+const dlg = $('dlg'), stage = $('stage'), ink = $('ink'), ctx = ink.getContext('2d'), MAXZOOM = 8;
+const drawings = new Map(), fingers = new Map(), view = { z: 1, x: 0, y: 0, s: 1 };
+let cur = 0, shown = '', strokes = [], stroke = null, pinch = null, penColor = '#1f6fe0', penWidth = 2, rubbing = false;
+const rubWidth = () => clamp(penWidth * 2.2, 2.4, 10);
+function openBig(i) { cur = i; shown = ''; $('showSol').checked = false; fingers.clear(); stroke = pinch = null; dlg.showModal(); drawBig(); }
+function drawBig() {
+  cur = clamp(cur, 0, state.count - 1); const p = pageAt(cur), m = mazeOf(p), key = `${p.shape}|${p.level}|${p.seed}`;
+  $('big').innerHTML = svgDoc(sheetOps(p, m, opts($('showSol').checked)), describe(p));
+  $('prev').disabled = cur === 0; $('next').disabled = cur === state.count - 1; $('pageno').textContent = `${cur + 1} / ${state.count}`;
+  if (!drawings.has(key)) drawings.set(key, []);
+  strokes = drawings.get(key); penWidth = clamp(m.corridor * 0.2, 0.8, 5);
+  if (key !== shown) { shown = key; view.z = 1; stroke = null; }
+  place(view.z, view.x, view.y);
+}
+function place(z, x, y) {                                // Blatt einpassen: z = 1 zeigt es ganz, x/y = linke obere Ecke in Pixeln
+  const W = stage.clientWidth, H = stage.clientHeight, pad = W < 700 ? 6 : 16; if (!W || !H) return;
+  view.z = clamp(z, 1, MAXZOOM); view.s = Math.min((W - 2 * pad) / A4.w, (H - 2 * pad) / A4.h) * view.z;
+  const w = A4.w * view.s, h = A4.h * view.s;
+  view.x = w <= W ? (W - w) / 2 : clamp(x, W - w - pad, pad); view.y = h <= H ? (H - h) / 2 : clamp(y, H - h - pad, pad);
+  Object.assign($('big').style, { left: view.x + 'px', top: view.y + 'px', width: w + 'px', height: h + 'px' });
+  const d = devicePixelRatio || 1, cw = Math.round(W * d), ch = Math.round(H * d);
+  if (ink.width !== cw || ink.height !== ch) { ink.width = cw; ink.height = ch; }
+  paint();
+}
+const visible = () => strokes.slice(strokes.findLastIndex(q => q.wipe) + 1);   // alles seit dem letzten Wegwischen
+function paint() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, ink.width, ink.height);
+  const seen = visible(); for (const q of seen) trace(q, 0);
+  $('undo').disabled = !strokes.length; $('wipe').disabled = !seen.length;
+  for (const b of $('pens').children) b.setAttribute('aria-pressed', !rubbing && b.dataset.c === penColor);
+  $('rub').setAttribute('aria-pressed', rubbing);
+}
+function trace(q, from) {                                // Strich ab Punkt from zeichnen, nur innerhalb des Blatts
+  const d = ink.width / stage.clientWidth, p = q.p; ctx.save();
+  ctx.setTransform(view.s * d, 0, 0, view.s * d, view.x * d, view.y * d); ctx.beginPath(); ctx.rect(0, 0, A4.w, A4.h); ctx.clip();
+  ctx.globalCompositeOperation = q.rub ? 'destination-out' : 'source-over';
+  ctx.strokeStyle = q.c; ctx.lineWidth = q.w; ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(p[from * 2], p[from * 2 + 1]);
+  if (p.length === 2) ctx.lineTo(p[0] + 0.01, p[1]);     // nur getippt: ein Punkt
+  for (let i = from * 2 + 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
+  ctx.stroke(); ctx.restore();
+}
+function ring(e) {                                       // zeigt, wie groß der Radierer ist
+  const on = e && rubbing && fingers.size < 2, r = $('ring'); r.hidden = !on; if (!on) return;
+  const q = spotOf(e), d = rubWidth() * view.s + 'px'; Object.assign(r.style, { left: q.x + 'px', top: q.y + 'px', width: d, height: d });
+}
+const spotOf = e => { const r = stage.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+const toSheet = q => [(q.x - view.x) / view.s, (q.y - view.y) / view.s];
+const twoFingers = () => { const [a, b] = fingers.values(); return { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+stage.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' && e.button !== 0 || stroke && stroke.pen && e.pointerType === 'touch') return;   // Handballen neben dem Stift zählt nicht
+  e.preventDefault(); $('zoomHint').hidden = true;
+  try { stage.setPointerCapture(e.pointerId); } catch (x) { /* Finger schon wieder weg */ }
+  fingers.set(e.pointerId, spotOf(e));
+  if (fingers.size === 1) {
+    const [x, y] = toSheet(spotOf(e)); if (x < -4 || y < -4 || x > A4.w + 4 || y > A4.h + 4) return;
+    const rub = rubbing || (e.buttons & 32) > 0;           // 32 = Radiergummi-Ende eines Eingabestifts
+    if (rub && !visible().length) return;
+    stroke = { c: penColor, w: rub ? rubWidth() : penWidth, rub, p: [x, y], pen: e.pointerType === 'pen', id: e.pointerId, t: performance.now() };
+    strokes.push(stroke); trace(stroke, 0); $('undo').disabled = $('wipe').disabled = false;
+  } else if (fingers.size === 2) {                       // zweiter Finger: zoomen; ein eben erst begonnener Strich war nicht gemeint
+    if (stroke && performance.now() - stroke.t < 250) { strokes.splice(strokes.indexOf(stroke), 1); paint(); }
+    stroke = null; pinch = { ...twoFingers(), vx: view.x, vy: view.y, z: view.z };
+  }
+  ring(e);
+});
+stage.addEventListener('pointermove', e => {
+  ring(e); if (!fingers.has(e.pointerId)) return;
+  fingers.set(e.pointerId, spotOf(e));
+  if (pinch && fingers.size === 2) {
+    const n = twoFingers(), z = clamp(pinch.z * n.d / pinch.d, 1, MAXZOOM), k = z / pinch.z;
+    place(z, n.x - (pinch.x - pinch.vx) * k, n.y - (pinch.y - pinch.vy) * k);
+  } else if (stroke && stroke.id === e.pointerId) {
+    const from = stroke.p.length / 2 - 1, all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    for (const q of all.length ? all : [e]) stroke.p.push(...toSheet(spotOf(q)));
+    trace(stroke, from);
+  }
+});
+for (const t of ['pointerup', 'pointercancel']) stage.addEventListener(t, e => { fingers.delete(e.pointerId); if (fingers.size < 2) pinch = null; if (stroke && stroke.id === e.pointerId) { stroke = null; paint(); } if (e.pointerType === 'touch') ring(); });
+stage.addEventListener('pointerleave', () => ring());
+stage.addEventListener('wheel', e => {
+  e.preventDefault(); $('zoomHint').hidden = true;
+  const q = spotOf(e), z = clamp(view.z * Math.exp(-clamp(e.deltaMode ? e.deltaY * 30 : e.deltaY, -240, 240) * 0.002), 1, MAXZOOM), k = z / view.z;
+  place(z, q.x - (q.x - view.x) * k, q.y - (q.y - view.y) * k); ring(e);
+}, { passive: false });
+new ResizeObserver(() => { if (dlg.open) place(view.z, view.x, view.y); }).observe(stage);
+
+const undo = () => { stroke = null; strokes.pop(); paint(); };
+/* Der Farbkasten reagiert schon beim Berühren: Nach einem schnellen Strich verschlucken Handy-Browser sonst den nächsten Tipp. */
+function press(box, run) {
+  let last = -1e9;
+  box.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (e.button === 0 && b && !b.disabled) { last = performance.now(); run(b); } });
+  box.addEventListener('click', e => { const b = e.target.closest('button'); if (b && performance.now() - last > 1000) run(b); });   // Tastatur und Vorlesehilfen
+}
+press($('undo'), undo);
+press($('wipe'), () => { stroke = null; strokes.push({ wipe: true }); paint(); });   // lässt sich auch zurücknehmen
+press($('pens'), b => { penColor = b.dataset.c; rubbing = false; paint(); });
+press($('rub'), () => { rubbing = !rubbing; paint(); });
+const turn = d => { cur += d; drawBig(); };
+$('prev').onclick = () => turn(-1); $('next').onclick = () => turn(1);
+$('showSol').onchange = drawBig; $('rollOne').onclick = () => rollPage(cur); $('close').onclick = () => dlg.close();
+dlg.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft') turn(-1); else if (e.key === 'ArrowRight') turn(1);
+  else if (e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); undo(); }
+});
+
+/* ---------- Herunterladen ---------- */
+function textImage(text, fill) {                         // Namen mit Zeichen, die Helvetica fehlen
+  const c = document.createElement('canvas'), g = c.getContext('2d'), px = 120, font = `700 ${px}px Helvetica, Arial, "Liberation Sans", sans-serif`;
+  g.font = font; c.width = Math.ceil(g.measureText(text).width) + 8; c.height = px * 1.5;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.font = font; g.fillStyle = fill; g.fillText(text, 4, px * 1.1);
+  const b = atob(c.toDataURL('image/jpeg', 0.95).split(',')[1]);
+  return { w: c.width, h: c.height, jpeg: bytes(b) };
+}
+async function download(list, withSol, btn) {
+  const lab = btn.querySelector('.lab') || btn; btn.disabled = true; lab.textContent = T.busy;
+  try {
+    await new Promise(r => setTimeout(r, 30));
+    const items = list.map(page => ({ page, maze: mazeOf(page) })), sheets = items.map(({ page, maze }) => sheetOps(page, maze, opts(false)));
+    if (withSol) for (let i = 0; i < items.length; i += PERSOL) sheets.push(solutionOps(items.slice(i, i + PERSOL), opts(true)));
+    const name = state.name.trim(), pdf = await buildPDF(sheets, T.pdfTitle(name), textImage);
+    const slug = name.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/œ/g, 'oe').replace(/æ/g, 'ae').normalize('NFD').replace(/[^a-z0-9]+/g, m => /^[\u0300-\u036f]+$/.test(m) ? '' : '-').replace(/^-+|-+$/g, '');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
+    const [all, single, many] = T.file;
+    a.download = [all, slug, list.length === 1 ? `${single}-${list[0].no}` : `${list.length}-${many}`].filter(Boolean).join('-') + '.pdf';
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    lab.textContent = T[lab.dataset.t];
+  } catch (e) { console.error(e); lab.textContent = T.failed; }
+  btn.disabled = false;
+}
+$('form').onsubmit = e => { e.preventDefault(); download(pages(), state.sol, $('dl')); };
+$('one').onclick = () => download([pageAt(cur)], false, $('one'));
+
+speak(); drawPanel(); drawCards(); showLink(); if (!fromLink) save();   // fremde Links überschreiben die eigenen Einstellungen erst bei der ersten Änderung
+</script>
+</body>
+</html>
